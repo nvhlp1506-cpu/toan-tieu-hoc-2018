@@ -308,7 +308,15 @@
     }, 1000);
   }
 
+  function isModeProLocked(modeKey) {
+    return modeKey !== 'midterm' && typeof window !== 'undefined' && !!window.AuthGate && !window.AuthGate.isPro();
+  }
+
   function startExam(modeKey) {
+    if (isModeProLocked(modeKey)) {
+      window.AuthGate.openUpgradeModal?.();
+      return;
+    }
     examSession = createSession(grade, modeKey);
     view = 'exam';
     render();
@@ -329,6 +337,7 @@
       game.coins += result.coinsEarned;
       realmSave(game);
     }
+    window.SoundFX?.play(result.score10 >= 5 ? 'victory' : 'click');
     render();
     window.scrollTo(0, 0);
   }
@@ -363,7 +372,9 @@
             <p class="exam-mode-scope"><strong>Phạm vi:</strong> ${m.scopeLabel}</p>
             <div class="exam-mode-foot">
               <span class="exam-best">${best !== undefined ? `🏆 Cao nhất: <b>${formatScore10(best)}</b>/10` : 'Chưa có điểm'}</span>
-              <button class="realm-main-button" data-exam-start="${m.key}">Bắt đầu làm đề →</button>
+              ${isModeProLocked(m.key)
+                ? `<button class="arena-outline-button" data-auth-upgrade>🔑 Mở khóa Pro →</button>`
+                : `<button class="realm-main-button" data-exam-start="${m.key}">Bắt đầu làm đề →</button>`}
             </div>
           </article>`;
         }).join('')}
@@ -407,6 +418,7 @@
             <span class="exam-topic-tag">Lớp ${q.topicGrade} · ${q.topicName}</span>
           </div>
           <h2>${q.question}</h2>
+          ${window.QuestionVisuals?.renderFor(q) || ''}
           <div class="exam-options">${q.options.map((option, i) => `<button class="exam-option ${selected === i ? 'selected' : ''}" data-exam-answer="${i}" aria-pressed="${selected === i}">
             <span class="exam-letter">${letters[i]}</span>
             <span>${option}</span>
@@ -493,6 +505,7 @@
             <span>${ok ? '✓ Đúng' : '✕ Sai'}</span>
           </div>
           <p class="exam-review-question">${q.question}</p>
+          ${window.QuestionVisuals?.renderFor(q) || ''}
           <div class="exam-review-answers">
             <span>Bạn chọn: <b>${chosenText ?? 'Chưa trả lời'}</b></span>
             <span>Đáp án đúng: <b class="right">${q.answer}</b></span>
@@ -549,6 +562,7 @@
     }
     if (button.dataset.examAnswer !== undefined && examSession?.status === 'active') {
       examSession.answers[examSession.currentIndex] = Number(button.dataset.examAnswer);
+      window.SoundFX?.play('click');
       render();
       return;
     }
@@ -615,6 +629,7 @@
     if (answerIndex >= 0) {
       event.preventDefault();
       examSession.answers[examSession.currentIndex] = answerIndex;
+      window.SoundFX?.play('click');
       render();
       return;
     }

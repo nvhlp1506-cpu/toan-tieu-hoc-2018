@@ -1,0 +1,11 @@
+/* Khung hiển thị hình vẽ SVG trực quan cho câu hỏi */
+.qv-box{margin:10px 0 14px;padding:12px;border:2px solid #ebe1f8;border-radius:16px;background:linear-gradient(180deg,#fcfaff,#f6f0ff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.qv-svg{display:block;width:100%;height:auto;max-height:132px;max-width:300px}
+.qv-shapes{max-width:330px;max-height:58px}
+.qv-fraction{max-width:260px;max-height:66px}
+.qv-caption{font-size:11px;font-weight:800;color:#6c56a3;text-align:center}
+
+@media(max-width:480px){
+  .qv-box{padding:9px;margin:8px 0 12px}
+  .qv-svg{max-height:112px}
+}
