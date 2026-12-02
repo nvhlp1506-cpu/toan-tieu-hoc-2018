@@ -1,18 +1,19 @@
-/* Màn hình khóa & đăng nhập tài khoản học tập */
+/* Màn hình khóa, đăng nhập & thanh toán VietQR tự động */
 body.auth-locked{overflow:hidden}
 body.auth-locked .site-shell,body.auth-locked .mobile-nav,body.auth-locked #quizOverlay{visibility:hidden;pointer-events:none}
 
 .auth-gate,.auth-upgrade-modal{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:radial-gradient(circle at 20% 20%,#443284 0,#1d1642 48%,#110c2b 100%);overflow-y:auto}
 .auth-upgrade-modal{background:rgba(16,11,40,.72);backdrop-filter:blur(4px)}
-.auth-card{position:relative;width:min(450px,100%);background:#fff;border:2px solid #e7dcf6;border-bottom:7px solid #cbb7ea;border-radius:24px;padding:26px 24px;box-shadow:0 24px 55px rgba(8,5,28,.45);text-align:center}
+.auth-card{position:relative;width:min(470px,100%);background:#fff;border:2px solid #e7dcf6;border-bottom:7px solid #cbb7ea;border-radius:24px;padding:24px 22px;box-shadow:0 24px 55px rgba(8,5,28,.45);text-align:center}
 .auth-modal-close{position:absolute;top:14px;right:14px;width:38px;height:38px;border:0;border-radius:12px;background:#f3ecff;color:#5c3c9c;font-size:22px;font-weight:900;cursor:pointer}
-.auth-crest{width:60px;height:60px;margin:0 auto 10px;border-radius:18px;display:grid;place-items:center;font-size:30px;background:linear-gradient(145deg,#fff3cc,#ffd875);border:2px solid #f0c257;box-shadow:0 5px 0 #e0ab3c}
-.auth-kicker{display:inline-block;font-size:10px;font-weight:1000;letter-spacing:1.5px;color:#6c4ab5;background:#f2ebff;padding:5px 11px;border-radius:99px}
-.auth-card h1{font-family:'Baloo 2',sans-serif;font-size:27px;line-height:1.15;color:#271a55;margin:8px 0 12px}
-.auth-desc{margin:0 0 16px;font-size:13px;line-height:1.5;color:#6d618d}
+.auth-crest{width:56px;height:56px;margin:0 auto 8px;border-radius:18px;display:grid;place-items:center;font-size:28px;background:linear-gradient(145deg,#fff3cc,#ffd875);border:2px solid #f0c257;box-shadow:0 5px 0 #e0ab3c}
+.auth-kicker{display:inline-block;font-size:10px;font-weight:1000;letter-spacing:1.4px;color:#6c4ab5;background:#f2ebff;padding:5px 11px;border-radius:99px}
+.auth-card h1{font-family:'Baloo 2',sans-serif;font-size:26px;line-height:1.15;color:#271a55;margin:8px 0 12px}
+.auth-desc{margin:0 0 14px;font-size:13px;line-height:1.5;color:#6d618d}
 
-.auth-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#f3ecff;padding:5px;border-radius:14px;margin-bottom:16px}
-.auth-tabs button{border:0;background:transparent;color:#68519c;border-radius:10px;min-height:38px;font:inherit;font-size:12px;font-weight:900;cursor:pointer}
+.auth-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#f3ecff;padding:5px;border-radius:14px;margin-bottom:14px}
+.auth-tabs-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.auth-tabs button{border:0;background:transparent;color:#68519c;border-radius:10px;min-height:38px;padding:4px 6px;font:inherit;font-size:12px;font-weight:900;cursor:pointer}
 .auth-tabs button.active{background:#5e3b9d;color:#fff;box-shadow:0 2px 6px rgba(45,25,90,.2)}
 
 .auth-form{text-align:left}
@@ -28,7 +29,28 @@ body.auth-locked .site-shell,body.auth-locked .mobile-nav,body.auth-locked #quiz
 .auth-submit{width:100%;min-height:48px;border:0;border-radius:14px;background:linear-gradient(180deg,#ffcf5c,#f2a93b);color:#2d1957;font:inherit;font-size:15px;font-weight:1000;cursor:pointer;box-shadow:0 4px 0 #c7811f;transition:transform .12s}
 .auth-submit:hover:not(:disabled){transform:translateY(-1px)}
 .auth-submit:disabled{opacity:.65;cursor:wait}
-.auth-note{margin:12px 0 0;font-size:11px;color:#8579a3;line-height:1.45}
+.auth-note{display:block;margin:10px 0 0;font-size:11px;color:#8579a3;line-height:1.45}
+
+.auth-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.auth-plan-btn{position:relative;text-align:left;padding:12px;border:2px solid #e4d7f5;border-radius:15px;background:#faf7ff;color:#342264;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.auth-plan-btn strong{font-size:13px}
+.auth-plan-btn b{font-family:'Baloo 2',sans-serif;font-size:21px;color:#5e3b9d;line-height:1.1}
+.auth-plan-btn small{font-size:11px;color:#7c7098;font-weight:700}
+.auth-plan-btn.active{border-color:#6d47bf;background:#f2ebff;box-shadow:0 0 0 3px rgba(109,71,191,.16)}
+.auth-plan-tag{position:absolute;top:-9px;right:10px;background:#f59e0b;color:#fff;font-size:9px;font-weight:1000;padding:2px 7px;border-radius:99px;letter-spacing:.6px}
+
+.auth-qr-card{border:2px solid #e7dcf6;border-radius:16px;padding:14px;background:#fcfaff}
+.auth-qr-img{display:block;width:210px;max-width:100%;height:auto;margin:0 auto 10px;border-radius:12px;border:1px solid #e5daf4;background:#fff}
+.auth-qr-meta{display:grid;gap:5px;text-align:left;font-size:12px;color:#5a4d7d;background:#fff;padding:10px 12px;border-radius:12px;border:1px solid #ebe2f6}
+.auth-qr-meta>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.auth-qr-meta b{color:#2c1c59}
+.auth-order-code{color:#c2410c !important;font-size:13px;letter-spacing:.6px}
+.auth-mini-copy{border:1px solid #d5c3ee;background:#f5efff;color:#5b3b9d;border-radius:7px;padding:2px 8px;font:inherit;font-size:11px;font-weight:900;cursor:pointer}
+.auth-poll-status{margin-top:10px;padding:8px 10px;border-radius:10px;background:#fff6df;color:#8e5c10;font-size:12px;font-weight:800}
+.auth-qr-empty{padding:14px;border-radius:14px;background:#faf7ff;border:1px dashed #d6c5ed;font-size:13px;color:#625484;line-height:1.5}
+.auth-paid-ok{padding:10px 0}
+.auth-paid-emoji{font-size:46px;line-height:1;margin-bottom:8px}
+.auth-paid-ok h2{font-family:'Baloo 2',sans-serif;font-size:23px;color:#1b7a4b;margin:0 0 6px}
 
 .auth-lock-btn,.auth-status-chip{border:2px solid #e4d8f4;background:#fff;color:#5c3d9b;border-radius:99px;padding:6px 11px;min-height:36px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}
 .auth-lock-btn:hover{background:#f3ecff}
@@ -36,8 +58,8 @@ body.auth-locked .site-shell,body.auth-locked .mobile-nav,body.auth-locked #quiz
 .auth-status-chip.free{background:#eefcf4;border-color:#9dddb8;color:#1b7646}
 
 @media(max-width:480px){
-  .auth-card{padding:20px 15px;border-radius:20px}
-  .auth-card h1{font-size:23px}
-  .auth-row-2{grid-template-columns:1fr}
+  .auth-card{padding:18px 14px;border-radius:20px}
+  .auth-card h1{font-size:22px}
+  .auth-row-2,.auth-plan-grid{grid-template-columns:1fr}
   .auth-lock-btn,.auth-status-chip{padding:5px 9px;font-size:11px}
 }

@@ -1,10 +1,11 @@
-/* Cổng đăng nhập (Tài khoản Cloud / Mã lớp nhanh), đồng bộ tiến độ D1 và kích hoạt Pro. */
+/* Cổng đăng nhập (Tài khoản Cloud / Mã lớp nhanh), đồng bộ tiến độ D1 và nâng cấp Pro tự động qua VietQR. */
 (function () {
   const API_BASE = 'https://toan-tieu-hoc-api.toan-tieu-hoc-vn.workers.dev';
   const STORAGE_KEY = 'vqt-access-v1';
   const CLOUD_KEY = 'vqt-cloud-session';
   const PASS_HASH = 'de12383c1f8a69ffc47b40722510eb292d5ca25419ee4d9422d61ca5bb10deb7';
   const SYNC_KEYS = ['vtn-grade', 'vtn-progress', 'vqt-game', 'vqt-arena', 'vqt-characters', 'vqt-exams'];
+  const viMoney = new Intl.NumberFormat('vi-VN');
 
   const K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
@@ -205,6 +206,26 @@
     syncTimer = setTimeout(() => syncProgress(false), 1400);
   }
 
+  function urlActivationCode() {
+    if (typeof window === 'undefined' || !window.location) return '';
+    try {
+      return normalizeCode(new URLSearchParams(window.location.search).get('code') || '');
+    } catch {
+      return '';
+    }
+  }
+
+  function clearUrlCode() {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.has('code')) {
+        u.searchParams.delete('code');
+        window.history.replaceState({}, '', u.pathname + u.search + u.hash);
+      }
+    } catch {}
+  }
+
   function syncTopButtons() {
     if (typeof document === 'undefined') return;
     const actions = document.querySelector('.top-actions');
@@ -237,7 +258,7 @@
         statusEl.removeAttribute('data-auth-upgrade');
       } else {
         statusEl.className = 'auth-status-chip free';
-        statusEl.textContent = '🌱 Dùng thử · Nâng cấp';
+        statusEl.textContent = '🌱 Nâng cấp Pro';
         statusEl.setAttribute('data-auth-upgrade', '1');
       }
     } else {
@@ -265,10 +286,14 @@
     syncTopButtons();
   }
 
-  function openUpgradeModal() {
+  function openUpgradeModal(prefillCode = '') {
     if (typeof document === 'undefined') return;
     document.getElementById('authUpgradeModal')?.remove();
     const user = currentUser();
+    const initialTab = prefillCode ? 'code' : 'qr';
+    let pollTimer = null;
+    let activeOrderCode = '';
+
     const modal = document.createElement('div');
     modal.id = 'authUpgradeModal';
     modal.className = 'auth-upgrade-modal';
@@ -277,15 +302,26 @@
     modal.innerHTML = `<div class="auth-card auth-upgrade-card">
       <button type="button" class="auth-modal-close" id="authUpgradeClose" aria-label="Đóng">×</button>
       <div class="auth-crest" aria-hidden="true">👑</div>
-      <span class="auth-kicker">KÍCH HOẠT TÀI KHOẢN PRO</span>
-      <h1>Mở khóa toàn bộ 500 ải & Ôn thi</h1>
-      <p class="auth-desc">${user
-        ? `Tài khoản <b>${user.displayName}</b> đang ở gói Dùng thử (mở tới ải 10 & đề Giữa kì). Nhập mã kích hoạt để mở khóa toàn bộ 5 lớp, Cuối kì và Vượt cấp.`
-        : 'Vui lòng đăng nhập tài khoản học sinh để kích hoạt mã Pro.'}</p>
-      <form class="auth-form" id="authUpgradeForm">
+      <span class="auth-kicker">MỞ KHÓA TOÀN BỘ 500 ẢI & ÔN THI</span>
+      <h1>Nâng cấp tài khoản Pro</h1>
+      <div class="auth-tabs auth-tabs-2" role="tablist">
+        <button type="button" class="${initialTab === 'qr' ? 'active' : ''}" data-up-tab="qr">📱 Quét VietQR (Tự động)</button>
+        <button type="button" class="${initialTab === 'code' ? 'active' : ''}" data-up-tab="code">🔑 Nhập mã kích hoạt</button>
+      </div>
+
+      <div data-up-panel="qr" ${initialTab === 'qr' ? '' : 'hidden'}>
+        <div id="authQrBody" class="auth-qr-body">
+          <p class="auth-desc">Đang tải thông tin gói nâng cấp...</p>
+        </div>
+      </div>
+
+      <form class="auth-form" id="authUpgradeForm" data-up-panel="code" ${initialTab === 'code' ? '' : 'hidden'}>
+        <p class="auth-desc">${user
+          ? `Tài khoản <b>${user.displayName}</b>. Nhập mã kích hoạt để mở khóa ngay lập tức.`
+          : 'Vui lòng đăng nhập bằng tài khoản học sinh trước khi nhập mã.'}</p>
         <label class="auth-label" for="authLicenseInput">Mã kích hoạt (VD: VQT-XXXX-XXXX)</label>
         <div class="auth-input-wrap">
-          <input id="authLicenseInput" type="text" autocomplete="off" autocapitalize="characters" placeholder="VQT-XXXX-XXXX" required>
+          <input id="authLicenseInput" type="text" autocomplete="off" autocapitalize="characters" placeholder="VQT-XXXX-XXXX" value="${prefillCode}" required>
         </div>
         <div class="auth-error" id="authUpgradeError" role="alert"></div>
         <button type="submit" class="auth-submit" id="authUpgradeSubmit">Kích hoạt Pro ngay →</button>
@@ -293,14 +329,137 @@
     </div>`;
     document.body.appendChild(modal);
 
-    const closeBtn = modal.querySelector('#authUpgradeClose');
+    const stopPolling = () => {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+    };
+
+    const closeModal = () => {
+      stopPolling();
+      modal.remove();
+    };
+
+    modal.querySelector('#authUpgradeClose').addEventListener('click', closeModal);
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+    modal.querySelectorAll('[data-up-tab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.upTab;
+        modal.querySelectorAll('[data-up-tab]').forEach(b => b.classList.toggle('active', b === btn));
+        modal.querySelectorAll('[data-up-panel]').forEach(p => { p.hidden = p.dataset.upPanel !== t; });
+      });
+    });
+
+    const qrBody = modal.querySelector('#authQrBody');
+
+    async function selectPlan(planKey, config) {
+      stopPolling();
+      const box = qrBody.querySelector('#authQrStage');
+      if (!box) return;
+      qrBody.querySelectorAll('[data-plan-pick]').forEach(b => b.classList.toggle('active', b.dataset.planPick === planKey));
+      box.innerHTML = '<p class="auth-desc">Đang tạo mã VietQR riêng cho bạn...</p>';
+      try {
+        const order = await apiRequest('/api/payments/create', {
+          method: 'POST',
+          body: JSON.stringify({ planKey })
+        });
+        activeOrderCode = order.orderCode;
+        box.innerHTML = `<div class="auth-qr-card">
+          <img class="auth-qr-img" src="${order.qrUrl}" alt="Mã VietQR thanh toán ${order.orderCode}">
+          <div class="auth-qr-meta">
+            <div><span>Số tiền:</span><b>${viMoney.format(order.amount)}đ</b></div>
+            <div><span>Ngân hàng:</span><b>${order.bankCode} · ${order.accountNo}</b></div>
+            <div><span>Chủ TK:</span><b>${order.accountName}</b></div>
+            <div><span>Nội dung CK:</span><b class="auth-order-code">${order.orderCode}</b> <button type="button" class="auth-mini-copy" data-copy-txt="${order.orderCode}">Copy</button></div>
+          </div>
+          <div class="auth-poll-status" id="authPollStatus">⏳ Đang chờ chuyển khoản... Mở khóa tự động sau 3–5 giây khi nhận tiền.</div>
+          ${order.supportZalo ? `<small class="auth-note">Cần hỗ trợ nhanh? Nhắn Zalo: <b>${order.supportZalo}</b></small>` : ''}
+        </div>`;
+
+        box.querySelector('[data-copy-txt]')?.addEventListener('click', async e => {
+          const btn = e.currentTarget;
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copyTxt);
+            btn.textContent = '✓';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+          } catch {}
+        });
+
+        pollTimer = setInterval(async () => {
+          if (!modal.isConnected || !activeOrderCode) { stopPolling(); return; }
+          try {
+            const st = await apiRequest(`/api/payments/status?orderCode=${encodeURIComponent(activeOrderCode)}`);
+            if (st.status === 'paid') {
+              stopPolling();
+              writeCloudSession({ token: getToken(), user: st.user });
+              window.SoundFX?.play('victory');
+              clearUrlCode();
+              qrBody.innerHTML = `<div class="auth-paid-ok">
+                <div class="auth-paid-emoji">🎉</div>
+                <h2>Kích hoạt Pro thành công!</h2>
+                <p>Tài khoản <b>${st.user.displayName}</b> đã mở khóa toàn bộ 500 ải, Cuối kì và Vượt cấp.</p>
+                <button type="button" class="auth-submit" id="authPaidDone">Bắt đầu học ngay →</button>
+              </div>`;
+              qrBody.querySelector('#authPaidDone')?.addEventListener('click', () => {
+                closeModal();
+                if (typeof render === 'function') render();
+              });
+              if (typeof render === 'function') render();
+            }
+          } catch {}
+        }, 3000);
+      } catch (err) {
+        box.innerHTML = `<p class="auth-error">${err.message}</p>`;
+      }
+    }
+
+    async function loadQrFlow() {
+      if (!getToken()) {
+        qrBody.innerHTML = '<p class="auth-desc">Bạn cần đăng nhập bằng tài khoản học sinh để tạo mã thanh toán tự động.</p>';
+        return;
+      }
+      try {
+        const cfg = await apiRequest('/api/payments/config');
+        if (!cfg.configured) {
+          qrBody.innerHTML = `<div class="auth-qr-empty">
+            <p>Tính năng quét VietQR tự động chưa được cấu hình số tài khoản ngân hàng.</p>
+            ${cfg.supportZalo ? `<p>Liên hệ Zalo <b>${cfg.supportZalo}</b> để nhận mã kích hoạt nhanh, hoặc chuyển sang tab <b>Nhập mã kích hoạt</b>.</p>` : '<p>Hãy chuyển sang tab <b>Nhập mã kích hoạt</b> nếu bạn đã có mã.</p>'}
+          </div>`;
+          return;
+        }
+        qrBody.innerHTML = `<div class="auth-plan-grid">
+          <button type="button" class="auth-plan-btn" data-plan-pick="semester">
+            <strong>${cfg.plans.semester.label}</strong>
+            <b>${viMoney.format(cfg.plans.semester.amount)}đ</b>
+            <small>90 ngày · Toàn bộ 5 lớp</small>
+          </button>
+          <button type="button" class="auth-plan-btn active" data-plan-pick="year">
+            <span class="auth-plan-tag">TIẾT KIỆM</span>
+            <strong>${cfg.plans.year.label}</strong>
+            <b>${viMoney.format(cfg.plans.year.amount)}đ</b>
+            <small>365 ngày · Toàn bộ 5 lớp</small>
+          </button>
+        </div>
+        <div id="authQrStage"></div>`;
+
+        qrBody.querySelectorAll('[data-plan-pick]').forEach(btn => {
+          btn.addEventListener('click', () => selectPlan(btn.dataset.planPick, cfg));
+        });
+        selectPlan('year', cfg);
+      } catch (err) {
+        qrBody.innerHTML = `<p class="auth-error">${err.message}</p>`;
+      }
+    }
+
+    loadQrFlow();
+
     const form = modal.querySelector('#authUpgradeForm');
     const input = modal.querySelector('#authLicenseInput');
     const errEl = modal.querySelector('#authUpgradeError');
     const submitBtn = modal.querySelector('#authUpgradeSubmit');
 
-    closeBtn.addEventListener('click', () => modal.remove());
-    modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       errEl.textContent = '';
@@ -316,7 +475,8 @@
           body: JSON.stringify({ code: input.value.trim().toUpperCase() })
         });
         writeCloudSession({ token: getToken(), user: res.user });
-        modal.remove();
+        clearUrlCode();
+        closeModal();
         window.SoundFX?.play('victory');
         if (typeof render === 'function') render();
       } catch (err) {
@@ -325,13 +485,14 @@
         submitBtn.textContent = 'Kích hoạt Pro ngay →';
       }
     });
-    setTimeout(() => input.focus(), 30);
   }
 
   function showGate() {
     document.body.classList.add('auth-locked');
     syncTopButtons();
     if (document.getElementById('authGate')) return;
+    const preCode = urlActivationCode();
+    const startTab = preCode ? 'register' : 'login';
 
     const gate = document.createElement('div');
     gate.id = 'authGate';
@@ -344,12 +505,12 @@
       <span class="auth-kicker">ĐỒNG BỘ HỌC TẬP CLOUD</span>
       <h1 id="authTitle">Vương Quốc Toán Học</h1>
       <div class="auth-tabs" role="tablist">
-        <button type="button" class="active" data-auth-tab="login">Đăng nhập</button>
-        <button type="button" data-auth-tab="register">Đăng ký</button>
+        <button type="button" class="${startTab === 'login' ? 'active' : ''}" data-auth-tab="login">Đăng nhập</button>
+        <button type="button" class="${startTab === 'register' ? 'active' : ''}" data-auth-tab="register">Đăng ký</button>
         <button type="button" data-auth-tab="code">Mã lớp</button>
       </div>
 
-      <form class="auth-form" id="authLoginForm" data-auth-panel="login" novalidate>
+      <form class="auth-form" id="authLoginForm" data-auth-panel="login" ${startTab === 'login' ? '' : 'hidden'} novalidate>
         <label class="auth-label" for="authLoginUser">Tên đăng nhập</label>
         <div class="auth-input-wrap"><input id="authLoginUser" type="text" autocomplete="username" placeholder="vd: minhanh2018" required></div>
         <label class="auth-label auth-mt" for="authLoginPass">Mật khẩu</label>
@@ -361,7 +522,7 @@
         <button type="submit" class="auth-submit">Đăng nhập & Đồng bộ →</button>
       </form>
 
-      <form class="auth-form" id="authRegForm" data-auth-panel="register" hidden novalidate>
+      <form class="auth-form" id="authRegForm" data-auth-panel="register" ${startTab === 'register' ? '' : 'hidden'} novalidate>
         <label class="auth-label" for="authRegName">Tên học sinh</label>
         <div class="auth-input-wrap"><input id="authRegName" type="text" placeholder="vd: Bé Minh Anh" required></div>
         <label class="auth-label auth-mt" for="authRegUser">Tên đăng nhập (viết liền, không dấu)</label>
@@ -382,7 +543,7 @@
           </div>
         </div>
         <label class="auth-label auth-mt" for="authRegLicense">Mã kích hoạt Pro (không bắt buộc)</label>
-        <div class="auth-input-wrap"><input id="authRegLicense" type="text" autocapitalize="characters" placeholder="Để trống để dùng thử miễn phí"></div>
+        <div class="auth-input-wrap"><input id="authRegLicense" type="text" autocapitalize="characters" placeholder="Để trống để dùng thử miễn phí" value="${preCode}"></div>
         <div class="auth-error" id="authRegErr" role="alert"></div>
         <button type="submit" class="auth-submit">Tạo tài khoản & Vào học →</button>
       </form>
@@ -396,7 +557,7 @@
         <div class="auth-error" id="authCodeErr" role="alert"></div>
         <button type="submit" class="auth-submit">Mở khóa nhanh →</button>
       </form>
-      <p class="auth-note">Tài khoản đăng ký giúp lưu tiến độ trên máy chủ khi đổi điện thoại hoặc máy tính.</p>
+      <p class="auth-note">Tài khoản đăng ký giúp lưu tiến độ trên máy chủ và mở khóa Pro tự động qua VietQR.</p>
     </div>`;
 
     document.body.appendChild(gate);
@@ -444,6 +605,8 @@
         }
         removeGate();
         if (typeof render === 'function') render();
+        const urlCode = urlActivationCode();
+        if (urlCode && !isPro()) openUpgradeModal(urlCode);
       } catch (err) {
         errEl.textContent = err.message;
         btn.disabled = false;
@@ -473,6 +636,7 @@
         writeCloudSession({ token: data.token, user: data.user });
         if (typeof grade !== 'undefined') grade = data.user.grade || 1;
         try { localStorage.setItem('vtn-grade', String(grade)); } catch {}
+        clearUrlCode();
         await syncProgress(true);
         removeGate();
         if (typeof render === 'function') render();
@@ -511,6 +675,8 @@
       }
       syncTopButtons();
       if (typeof render === 'function') render();
+      const urlCode = urlActivationCode();
+      if (urlCode && !isPro()) openUpgradeModal(urlCode);
     } catch {
       writeCloudSession(null);
       syncGate();

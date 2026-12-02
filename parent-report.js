@@ -1,9 +1,18 @@
-/* Báo cáo học tập dành cho Phụ huynh & Bảng quản trị mã kích hoạt cho Admin. */
+/* Báo cáo học tập dành cho Phụ huynh & Bảng quản trị VietQR / Mã kích hoạt cho Admin. */
 (function () {
   if (typeof progress !== 'function') return;
   const previousProgress = progress;
 
+  const BANKS = [
+    ['MB', 'MB Bank'], ['VCB', 'Vietcombank'], ['TCB', 'Techcombank'],
+    ['BIDV', 'BIDV'], ['ICB', 'VietinBank'], ['ACB', 'ACB'],
+    ['VPB', 'VPBank'], ['TPB', 'TPBank'], ['MSB', 'MSB'],
+    ['VIB', 'VIB'], ['SHB', 'SHB'], ['HDB', 'HDBank']
+  ];
+
   let adminLicensesCache = null;
+  let adminOrdersCache = null;
+  let adminSettingsCache = null;
   let adminLoading = false;
   let adminMessage = '';
 
@@ -59,14 +68,37 @@
   function adminPanelHtml() {
     const user = window.AuthGate?.currentUser?.();
     if (!user || user.role !== 'admin') return '';
+    const cfg = adminSettingsCache || { bank_code: '', account_no: '', account_name: '', price_semester: 49000, price_year: 99000, support_zalo: '', webhook_secret: '' };
+    const webhookUrl = `${window.AuthGate.API_BASE}/api/webhook/sepay`;
+    const basePageUrl = typeof window !== 'undefined' && window.location ? `${window.location.origin}${window.location.pathname}` : 'https://nvhlp1506-cpu.github.io/toan-tieu-hoc-2018/';
+
+    const ordersHtml = !adminOrdersCache
+      ? '<p class="pr-muted">Bấm "Tải dữ liệu Admin" để xem đơn chuyển khoản VietQR.</p>'
+      : !adminOrdersCache.length
+        ? '<p class="pr-muted">Chưa có đơn thanh toán VietQR nào.</p>'
+        : `<div class="pr-license-table">${adminOrdersCache.slice(0, 20).map(o => {
+            const paid = o.status === 'paid';
+            return `<div class="pr-license-row ${paid ? 'used' : 'avail'}">
+              <div class="pr-license-main">
+                <code>${o.order_code}</code>
+                <small>${o.username || 'HS'} · ${Number(o.amount).toLocaleString('vi-VN')}đ (${o.plan_days} ngày)</small>
+              </div>
+              <div class="pr-license-state">
+                <span>${paid ? '✓ Đã thanh toán' : '⏳ Chờ thanh toán'}</span>
+                ${paid ? '' : `<button type="button" class="pr-copy-mini" data-approve-order="${o.order_code}">Duyệt ngay</button>`}
+              </div>
+            </div>`;
+          }).join('')}</div>`;
+
     const listHtml = adminLoading
-      ? '<p class="pr-muted">Đang tải danh sách mã từ Cloudflare D1...</p>'
+      ? '<p class="pr-muted">Đang tải dữ liệu từ Cloudflare D1...</p>'
       : !adminLicensesCache
-        ? '<p class="pr-muted">Bấm "Tải danh sách mã" để xem các mã kích hoạt đã phát hành.</p>'
+        ? '<p class="pr-muted">Bấm "Tải dữ liệu Admin" để xem các mã kích hoạt đã phát hành.</p>'
         : !adminLicensesCache.length
           ? '<p class="pr-muted">Chưa có mã kích hoạt nào.</p>'
           : `<div class="pr-license-table">${adminLicensesCache.slice(0, 30).map(item => {
               const used = item.used_count >= item.max_uses;
+              const oneTapUrl = `${basePageUrl}?code=${encodeURIComponent(item.code)}`;
               return `<div class="pr-license-row ${used ? 'used' : 'avail'}">
                 <div class="pr-license-main">
                   <code>${item.code}</code>
@@ -74,7 +106,8 @@
                 </div>
                 <div class="pr-license-state">
                   <span>${used ? `Đã dùng (${item.used_by_username || 'HS'})` : '✓ Chưa dùng'}</span>
-                  <button type="button" class="pr-copy-mini" data-copy-code="${item.code}">Copy</button>
+                  <button type="button" class="pr-copy-mini" data-copy-code="${item.code}">Copy mã</button>
+                  ${used ? '' : `<button type="button" class="pr-copy-mini" data-copy-code="${oneTapUrl}">Copy link</button>`}
                 </div>
               </div>`;
             }).join('')}</div>`;
@@ -83,18 +116,68 @@
       <div class="pr-head">
         <div>
           <span class="realm-overline">🔑 QUẢN TRỊ VIÊN</span>
-          <h2>Quản lý mã kích hoạt Pro</h2>
+          <h2>Thu tiền tự động VietQR & Quản lý Pro</h2>
         </div>
-        <button type="button" class="arena-outline-button" id="adminRefreshLicensesBtn">↻ Tải danh sách mã</button>
-      </div>
-      <div class="pr-admin-form">
-        <label>Số lượng: <select id="adminLicenseCount"><option value="1">1 mã</option><option value="5" selected>5 mã</option><option value="10">10 mã</option></select></label>
-        <label>Thời hạn: <select id="adminLicenseDays"><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="365" selected>365 ngày</option></select></label>
-        <input id="adminLicenseNote" type="text" placeholder="Ghi chú (VD: Lớp 5A)" maxlength="80">
-        <button type="button" class="realm-main-button" id="adminCreateLicenseBtn">+ Tạo mã mới</button>
+        <button type="button" class="arena-outline-button" id="adminRefreshAllBtn">↻ Tải dữ liệu Admin</button>
       </div>
       ${adminMessage ? `<div class="pr-admin-msg">${adminMessage}</div>` : ''}
-      ${listHtml}
+
+      <div class="pr-subcard">
+        <h3>🏦 1. Cấu hình tài khoản nhận tiền VietQR (SePay Webhook)</h3>
+        <div class="pr-settings-grid">
+          <label>Ngân hàng
+            <select id="adminBankCode">
+              <option value="">-- Chọn ngân hàng --</option>
+              ${BANKS.map(([code, name]) => `<option value="${code}" ${cfg.bank_code === code ? 'selected' : ''}>${code} - ${name}</option>`).join('')}
+            </select>
+          </label>
+          <label>Số tài khoản
+            <input id="adminAccountNo" type="text" value="${cfg.account_no || ''}" placeholder="VD: 0987654321">
+          </label>
+          <label>Tên chủ TK (IN HOA không dấu)
+            <input id="adminAccountName" type="text" value="${cfg.account_name || ''}" placeholder="VD: NGUYEN VAN HUY">
+          </label>
+          <label>Giá Học kì 90 ngày (đ)
+            <input id="adminPriceSem" type="number" min="1000" step="1000" value="${cfg.price_semester || 49000}">
+          </label>
+          <label>Giá Cả năm 365 ngày (đ)
+            <input id="adminPriceYear" type="number" min="1000" step="1000" value="${cfg.price_year || 99000}">
+          </label>
+          <label>Zalo / SĐT hỗ trợ
+            <input id="adminZalo" type="text" value="${cfg.support_zalo || ''}" placeholder="VD: 0987654321">
+          </label>
+        </div>
+        <div class="pr-webhook-box">
+          <div><span>Webhook URL (dán vào SePay):</span><code>${webhookUrl}</code> <button type="button" class="pr-copy-mini" data-copy-code="${webhookUrl}">Copy</button></div>
+          <div><span>API Key (Header Authorization):</span><code>${cfg.webhook_secret || '(Bấm Tải dữ liệu Admin để xem)'}</code> ${cfg.webhook_secret ? `<button type="button" class="pr-copy-mini" data-copy-code="${cfg.webhook_secret}">Copy</button>` : ''}</div>
+        </div>
+        <button type="button" class="realm-main-button" id="adminSaveSettingsBtn">💾 Lưu cấu hình VietQR</button>
+      </div>
+
+      <div class="pr-subcard">
+        <h3>⚡ 2. Nâng Pro trực tiếp theo tên tài khoản</h3>
+        <div class="pr-admin-form">
+          <input id="adminUpgradeUser" type="text" placeholder="Tên đăng nhập (vd: minhanh5a)">
+          <select id="adminUpgradeDays"><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="365" selected>365 ngày</option></select>
+          <button type="button" class="realm-main-button" id="adminUpgradeUserBtn">👑 Nâng Pro ngay</button>
+        </div>
+      </div>
+
+      <div class="pr-subcard">
+        <h3>🧾 3. Đơn chuyển khoản VietQR gần đây</h3>
+        ${ordersHtml}
+      </div>
+
+      <div class="pr-subcard">
+        <h3>🎟️ 4. Tạo mã kích hoạt dùng 1 lần / Link 1 chạm</h3>
+        <div class="pr-admin-form">
+          <label>Số lượng: <select id="adminLicenseCount"><option value="1">1 mã</option><option value="5" selected>5 mã</option><option value="10">10 mã</option></select></label>
+          <label>Thời hạn: <select id="adminLicenseDays"><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="365" selected>365 ngày</option></select></label>
+          <input id="adminLicenseNote" type="text" placeholder="Ghi chú (VD: Lớp 5A)" maxlength="80">
+          <button type="button" class="realm-main-button" id="adminCreateLicenseBtn">+ Tạo mã mới</button>
+        </div>
+        ${listHtml}
+      </div>
     </section>`;
   }
 
@@ -112,7 +195,7 @@
         <div>
           <span class="realm-overline">👨‍👩‍👧‍👦 DÀNH CHO PHỤ HUYNH</span>
           <h2>Báo cáo kết quả & Lộ trình ôn tập</h2>
-          <p>${planText}${user && !isProUser ? ' · <button type="button" class="pr-inline-link" data-auth-upgrade>Nhập mã kích hoạt Pro →</button>' : ''}</p>
+          <p>${planText}${user && !isProUser ? ' · <button type="button" class="pr-inline-link" data-auth-upgrade>Nâng cấp Pro qua VietQR →</button>' : ''}</p>
         </div>
         <button type="button" class="arena-outline-button" id="copyParentReportBtn">📋 Sao chép báo cáo</button>
       </div>
@@ -146,14 +229,20 @@
     return baseHtml + parentHtml;
   };
 
-  async function loadAdminLicenses() {
+  async function loadAdminData(keepMessage = false) {
     if (!window.AuthGate?.apiRequest) return;
     adminLoading = true;
-    adminMessage = '';
+    if (!keepMessage) adminMessage = '';
     if (typeof render === 'function' && view === 'progress') render();
     try {
-      const res = await window.AuthGate.apiRequest('/api/admin/licenses');
-      adminLicensesCache = res.licenses || [];
+      const [licRes, ordRes, setRes] = await Promise.all([
+        window.AuthGate.apiRequest('/api/admin/licenses'),
+        window.AuthGate.apiRequest('/api/admin/orders'),
+        window.AuthGate.apiRequest('/api/admin/payment-settings')
+      ]);
+      adminLicensesCache = licRes.licenses || [];
+      adminOrdersCache = ordRes.orders || [];
+      adminSettingsCache = setRes.settings || null;
     } catch (err) {
       adminMessage = `Lỗi: ${err.message}`;
     } finally {
@@ -186,8 +275,67 @@
       return;
     }
 
-    if (btn.id === 'adminRefreshLicensesBtn') {
-      loadAdminLicenses();
+    if (btn.id === 'adminRefreshAllBtn') {
+      loadAdminData(false);
+      return;
+    }
+
+    if (btn.id === 'adminSaveSettingsBtn') {
+      btn.disabled = true;
+      adminMessage = 'Đang lưu cấu hình VietQR...';
+      try {
+        const res = await window.AuthGate.apiRequest('/api/admin/payment-settings', {
+          method: 'PUT',
+          body: JSON.stringify({
+            bankCode: document.getElementById('adminBankCode')?.value || '',
+            accountNo: document.getElementById('adminAccountNo')?.value || '',
+            accountName: document.getElementById('adminAccountName')?.value || '',
+            priceSemester: Number(document.getElementById('adminPriceSem')?.value || 49000),
+            priceYear: Number(document.getElementById('adminPriceYear')?.value || 99000),
+            supportZalo: document.getElementById('adminZalo')?.value || ''
+          })
+        });
+        adminSettingsCache = res.settings;
+        adminMessage = '✓ Đã lưu cấu hình VietQR thành công!';
+      } catch (err) {
+        adminMessage = `Lỗi: ${err.message}`;
+      } finally {
+        if (typeof render === 'function' && view === 'progress') render();
+      }
+      return;
+    }
+
+    if (btn.id === 'adminUpgradeUserBtn') {
+      const username = document.getElementById('adminUpgradeUser')?.value || '';
+      const planDays = Number(document.getElementById('adminUpgradeDays')?.value || 365);
+      btn.disabled = true;
+      try {
+        const res = await window.AuthGate.apiRequest('/api/admin/users/upgrade', {
+          method: 'POST',
+          body: JSON.stringify({ username, planDays })
+        });
+        adminMessage = `✓ Đã nâng tài khoản "${res.user.username}" lên Pro (${planDays} ngày).`;
+      } catch (err) {
+        adminMessage = `Lỗi: ${err.message}`;
+      } finally {
+        if (typeof render === 'function' && view === 'progress') render();
+      }
+      return;
+    }
+
+    if (btn.dataset.approveOrder) {
+      btn.disabled = true;
+      try {
+        await window.AuthGate.apiRequest('/api/admin/orders/approve', {
+          method: 'POST',
+          body: JSON.stringify({ orderCode: btn.dataset.approveOrder })
+        });
+        adminMessage = `✓ Đã duyệt đơn ${btn.dataset.approveOrder} và mở khóa Pro cho học sinh.`;
+        await loadAdminData(true);
+      } catch (err) {
+        adminMessage = `Lỗi: ${err.message}`;
+        if (typeof render === 'function' && view === 'progress') render();
+      }
       return;
     }
 
@@ -203,7 +351,7 @@
           body: JSON.stringify({ count, planDays, note })
         });
         adminMessage = `✓ Đã tạo ${res.created.length} mã mới: ${res.created.map(x => x.code).join(', ')}`;
-        await loadAdminLicenses();
+        await loadAdminData(true);
       } catch (err) {
         adminMessage = `Lỗi: ${err.message}`;
         if (typeof render === 'function') render();
@@ -212,10 +360,11 @@
     }
 
     if (btn.dataset.copyCode) {
+      const old = btn.textContent;
       try {
         await navigator.clipboard.writeText(btn.dataset.copyCode);
         btn.textContent = '✓';
-        setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        setTimeout(() => { btn.textContent = old; }, 1500);
       } catch {}
     }
   });

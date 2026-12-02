@@ -45,6 +45,13 @@ function fromHex(hex) {
   return out;
 }
 
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
 async function sha256Hex(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return toHex(buf);
@@ -71,10 +78,7 @@ async function verifyPassword(password, stored) {
   const parts = String(stored || '').split('$');
   if (parts.length !== 3 || parts[0] !== 'pbkdf2') return false;
   const candidate = await hashPassword(password, fromHex(parts[1]));
-  if (candidate.length !== stored.length) return false;
-  let diff = 0;
-  for (let i = 0; i < candidate.length; i++) diff |= candidate.charCodeAt(i) ^ stored.charCodeAt(i);
-  return diff === 0;
+  return safeEqual(candidate, stored);
 }
 
 function randomHex(byteCount = 32) {
@@ -109,6 +113,22 @@ function sanitizeUser(row) {
     licenseExpiresAt: row.license_expires_at || null,
     createdAt: row.created_at
   };
+}
+
+async function grantProDays(db, userRow, planDays) {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const baseMs = userRow.license_expires_at && userRow.license_expires_at > nowIso
+    ? Date.parse(userRow.license_expires_at)
+    : now.getTime();
+  const expiresAt = new Date(baseMs + Number(planDays) * 86400 * 1000).toISOString();
+
+  await db.prepare(
+    "UPDATE users SET license_status = 'pro', license_expires_at = ? WHERE id = ?"
+  ).bind(expiresAt, userRow.id).run();
+
+  const freshUser = await db.prepare('SELECT * FROM users WHERE id = ?').bind(userRow.id).first();
+  return sanitizeUser(freshUser);
 }
 
 async function createSession(db, userId) {
@@ -155,13 +175,7 @@ async function applyLicenseCode(db, userRow, rawCode) {
     return { ok: false, error: 'Mã kích hoạt này đã được sử dụng hết lượt.' };
   }
 
-  const now = new Date();
-  const nowIso = now.toISOString();
-  const baseMs = userRow.license_expires_at && userRow.license_expires_at > nowIso
-    ? Date.parse(userRow.license_expires_at)
-    : now.getTime();
-  const expiresAt = new Date(baseMs + keyRow.plan_days * 86400 * 1000).toISOString();
-
+  const nowIso = new Date().toISOString();
   const updatedKey = await db.prepare(
     'UPDATE license_keys SET used_count = used_count + 1, used_by_user_id = ?, used_at = ? WHERE code = ? AND used_count < max_uses'
   ).bind(userRow.id, nowIso, code).run();
@@ -169,12 +183,25 @@ async function applyLicenseCode(db, userRow, rawCode) {
     return { ok: false, error: 'Mã kích hoạt vừa được sử dụng, vui lòng kiểm tra lại.' };
   }
 
-  await db.prepare(
-    "UPDATE users SET license_status = 'pro', license_expires_at = ? WHERE id = ?"
-  ).bind(expiresAt, userRow.id).run();
+  const user = await grantProDays(db, userRow, keyRow.plan_days);
+  return { ok: true, user };
+}
 
-  const freshUser = await db.prepare('SELECT * FROM users WHERE id = ?').bind(userRow.id).first();
-  return { ok: true, user: sanitizeUser(freshUser) };
+async function getPaymentSettings(db) {
+  let row = await db.prepare('SELECT * FROM payment_settings WHERE id = 1').first();
+  if (!row) {
+    const secret = randomHex(18);
+    const nowIso = new Date().toISOString();
+    await db.prepare(
+      "INSERT OR IGNORE INTO payment_settings (id, bank_code, account_no, account_name, price_semester, price_year, support_zalo, webhook_secret, updated_at) VALUES (1, '', '', '', 49000, 99000, '', ?, ?)"
+    ).bind(secret, nowIso).run();
+    row = await db.prepare('SELECT * FROM payment_settings WHERE id = 1').first();
+  }
+  return row;
+}
+
+function buildVietQrUrl(settings, amount, orderCode) {
+  return `https://img.vietqr.io/image/${encodeURIComponent(settings.bank_code)}-${encodeURIComponent(settings.account_no)}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(orderCode)}&accountName=${encodeURIComponent(settings.account_name)}`;
 }
 
 export default {
@@ -290,19 +317,122 @@ export default {
         return json(request, { ok: true, updatedAt: nowIso });
       }
 
-      if (path === '/api/admin/licenses') {
+      if (request.method === 'GET' && path === '/api/payments/config') {
+        const s = await getPaymentSettings(db);
+        return json(request, {
+          configured: Boolean(s.bank_code && s.account_no && s.account_name),
+          bankCode: s.bank_code,
+          accountName: s.account_name,
+          supportZalo: s.support_zalo,
+          plans: {
+            semester: { key: 'semester', label: 'Gói Học kì', days: 90, amount: s.price_semester },
+            year: { key: 'year', label: 'Gói Cả năm', days: 365, amount: s.price_year }
+          }
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/payments/create') {
+        const auth = await authenticate(request, db);
+        if (!auth) return json(request, { error: 'Vui lòng đăng nhập để tạo mã thanh toán.' }, 401);
+        const s = await getPaymentSettings(db);
+        if (!s.bank_code || !s.account_no || !s.account_name) {
+          return json(request, { error: 'Quản trị viên chưa cấu hình tài khoản ngân hàng VietQR.' }, 400);
+        }
+        const body = await request.json().catch(() => ({}));
+        const planKey = body.planKey === 'semester' ? 'semester' : 'year';
+        const planDays = planKey === 'semester' ? 90 : 365;
+        const amount = planKey === 'semester' ? s.price_semester : s.price_year;
+        const nowIso = new Date().toISOString();
+        const tempCode = `TMP-${randomHex(8)}`;
+        const inserted = await db.prepare(
+          'INSERT INTO payment_orders (order_code, user_id, plan_key, plan_days, amount, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+        ).bind(tempCode, auth.user.id, planKey, planDays, amount, 'pending', nowIso).run();
+        const orderId = inserted.meta.last_row_id;
+        const orderCode = `VQTPRO${100 + orderId}`;
+        await db.prepare('UPDATE payment_orders SET order_code = ? WHERE id = ?').bind(orderCode, orderId).run();
+
+        return json(request, {
+          orderCode,
+          planKey,
+          planDays,
+          amount,
+          bankCode: s.bank_code,
+          accountNo: s.account_no,
+          accountName: s.account_name,
+          supportZalo: s.support_zalo,
+          qrUrl: buildVietQrUrl(s, amount, orderCode)
+        }, 201);
+      }
+
+      if (request.method === 'GET' && path === '/api/payments/status') {
+        const auth = await authenticate(request, db);
+        if (!auth) return json(request, { error: 'Chưa đăng nhập.' }, 401);
+        const orderCode = String(url.searchParams.get('orderCode') || '').trim().toUpperCase();
+        if (!orderCode) return json(request, { error: 'Thiếu mã đơn hàng.' }, 400);
+        const order = await db.prepare(
+          'SELECT order_code, status, paid_at, user_id FROM payment_orders WHERE order_code = ? AND user_id = ?'
+        ).bind(orderCode, auth.user.id).first();
+        if (!order) return json(request, { error: 'Không tìm thấy đơn thanh toán.' }, 404);
+        const freshUser = await db.prepare('SELECT * FROM users WHERE id = ?').bind(auth.user.id).first();
+        return json(request, {
+          orderCode: order.order_code,
+          status: order.status,
+          paidAt: order.paid_at,
+          user: sanitizeUser(freshUser)
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/webhook/sepay') {
+        const s = await getPaymentSettings(db);
+        const authHeader = request.headers.get('Authorization') || '';
+        const providedKey = authHeader.replace(/^(Apikey|Bearer)\s+/i, '').trim();
+        if (!s.webhook_secret || !safeEqual(providedKey, s.webhook_secret)) {
+          return json(request, { success: false, error: 'Unauthorized webhook' }, 401);
+        }
+        const body = await request.json().catch(() => ({}));
+        if (body.transferType && body.transferType !== 'in') {
+          return json(request, { success: true, ignored: 'outgoing' });
+        }
+        const text = `${body.code || ''} ${body.content || ''} ${body.description || ''}`.toUpperCase();
+        const match = text.match(/VQTPRO\d+/);
+        if (!match) {
+          return json(request, { success: true, ignored: 'no-order-code' });
+        }
+        const orderCode = match[0];
+        const order = await db.prepare('SELECT * FROM payment_orders WHERE order_code = ?').bind(orderCode).first();
+        if (!order || order.status !== 'pending') {
+          return json(request, { success: true, ignored: 'already-processed-or-missing' });
+        }
+        const transferAmount = Number(body.transferAmount) || 0;
+        if (transferAmount < order.amount) {
+          return json(request, { success: false, error: 'Insufficient transfer amount' }, 400);
+        }
+        const nowIso = new Date().toISOString();
+        const txRef = String(body.referenceCode || body.id || 'sepay');
+        const updated = await db.prepare(
+          "UPDATE payment_orders SET status = 'paid', tx_ref = ?, paid_at = ? WHERE id = ? AND status = 'pending'"
+        ).bind(txRef, nowIso, order.id).run();
+        if (!updated.meta?.changes) {
+          return json(request, { success: true, ignored: 'race-handled' });
+        }
+        const targetUser = await db.prepare('SELECT * FROM users WHERE id = ?').bind(order.user_id).first();
+        if (targetUser) await grantProDays(db, targetUser, order.plan_days);
+        return json(request, { success: true, orderCode, activated: true });
+      }
+
+      if (path.startsWith('/api/admin/')) {
         const auth = await authenticate(request, db);
         if (!auth) return json(request, { error: 'Chưa đăng nhập.' }, 401);
         if (auth.user.role !== 'admin') return json(request, { error: 'Không có quyền quản trị.' }, 403);
 
-        if (request.method === 'GET') {
+        if (path === '/api/admin/licenses' && request.method === 'GET') {
           const rows = await db.prepare(
             'SELECT l.*, u.username AS used_by_username, u.display_name AS used_by_name FROM license_keys l LEFT JOIN users u ON l.used_by_user_id = u.id ORDER BY l.created_at DESC LIMIT 100'
           ).all();
           return json(request, { licenses: rows.results || [] });
         }
 
-        if (request.method === 'POST') {
+        if (path === '/api/admin/licenses' && request.method === 'POST') {
           const body = await request.json().catch(() => ({}));
           const count = Math.min(20, Math.max(1, Number(body.count) || 1));
           const planDays = Math.min(3650, Math.max(1, Number(body.planDays) || 365));
@@ -317,6 +447,61 @@ export default {
             created.push({ code, plan_days: planDays, max_uses: 1, used_count: 0, note, created_at: nowIso });
           }
           return json(request, { created }, 201);
+        }
+
+        if (path === '/api/admin/payment-settings' && request.method === 'GET') {
+          const s = await getPaymentSettings(db);
+          return json(request, { settings: s });
+        }
+
+        if (path === '/api/admin/payment-settings' && request.method === 'PUT') {
+          const body = await request.json().catch(() => ({}));
+          const current = await getPaymentSettings(db);
+          const bankCode = String(body.bankCode ?? current.bank_code).trim().toUpperCase().slice(0, 24);
+          const accountNo = String(body.accountNo ?? current.account_no).trim().slice(0, 40);
+          const accountName = String(body.accountName ?? current.account_name).trim().toUpperCase().slice(0, 80);
+          const priceSemester = Math.max(1000, Number(body.priceSemester ?? current.price_semester) || 49000);
+          const priceYear = Math.max(1000, Number(body.priceYear ?? current.price_year) || 99000);
+          const supportZalo = String(body.supportZalo ?? current.support_zalo).trim().slice(0, 40);
+          const webhookSecret = String(body.webhookSecret || current.webhook_secret).trim().slice(0, 80);
+          const nowIso = new Date().toISOString();
+          await db.prepare(
+            'UPDATE payment_settings SET bank_code = ?, account_no = ?, account_name = ?, price_semester = ?, price_year = ?, support_zalo = ?, webhook_secret = ?, updated_at = ? WHERE id = 1'
+          ).bind(bankCode, accountNo, accountName, priceSemester, priceYear, supportZalo, webhookSecret, nowIso).run();
+          const updated = await getPaymentSettings(db);
+          return json(request, { settings: updated });
+        }
+
+        if (path === '/api/admin/orders' && request.method === 'GET') {
+          const rows = await db.prepare(
+            'SELECT o.*, u.username, u.display_name FROM payment_orders o LEFT JOIN users u ON o.user_id = u.id ORDER BY o.id DESC LIMIT 30'
+          ).all();
+          return json(request, { orders: rows.results || [] });
+        }
+
+        if (path === '/api/admin/orders/approve' && request.method === 'POST') {
+          const body = await request.json().catch(() => ({}));
+          const orderCode = String(body.orderCode || '').trim().toUpperCase();
+          const order = await db.prepare('SELECT * FROM payment_orders WHERE order_code = ?').bind(orderCode).first();
+          if (!order) return json(request, { error: 'Không tìm thấy đơn hàng.' }, 404);
+          if (order.status === 'paid') return json(request, { error: 'Đơn này đã được kích hoạt trước đó.' }, 400);
+          const nowIso = new Date().toISOString();
+          await db.prepare(
+            "UPDATE payment_orders SET status = 'paid', tx_ref = 'manual-admin', paid_at = ? WHERE id = ?"
+          ).bind(nowIso, order.id).run();
+          const targetUser = await db.prepare('SELECT * FROM users WHERE id = ?').bind(order.user_id).first();
+          const user = targetUser ? await grantProDays(db, targetUser, order.plan_days) : null;
+          return json(request, { ok: true, orderCode, user });
+        }
+
+        if (path === '/api/admin/users/upgrade' && request.method === 'POST') {
+          const body = await request.json().catch(() => ({}));
+          const username = normalizeUsername(body.username);
+          const planDays = Math.min(3650, Math.max(1, Number(body.planDays) || 365));
+          const targetUser = await db.prepare('SELECT * FROM users WHERE username = ?').bind(username).first();
+          if (!targetUser) return json(request, { error: `Không tìm thấy tài khoản "${username}".` }, 404);
+          const user = await grantProDays(db, targetUser, planDays);
+          return json(request, { ok: true, user });
         }
       }
 

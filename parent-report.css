@@ -1,4 +1,4 @@
-/* Giao diện Báo cáo phụ huynh & Quản trị mã kích hoạt */
+/* Giao diện Báo cáo phụ huynh & Quản trị VietQR / Mã kích hoạt */
 .pr-section,.pr-admin-card{margin-top:26px;background:#fff;border:2px solid #e6dbf5;border-bottom:5px solid #d5c5eb;border-radius:20px;padding:20px}
 .pr-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .pr-head h2{font-family:'Baloo 2',sans-serif;font-size:23px;color:#2c1d58;margin:4px 0 3px}
@@ -21,6 +21,15 @@
 .pr-practice-btn{border:0;background:#ffebd0;color:#935311;padding:6px 10px;border-radius:9px;font:inherit;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap}
 .pr-muted{margin:0;font-size:13px;color:#82769f}
 
+.pr-subcard{margin-top:16px;padding-top:16px;border-top:2px dashed #ece2f8}
+.pr-subcard h3{font-family:'Baloo 2',sans-serif;font-size:18px;color:#342267;margin:0 0 12px}
+.pr-settings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.pr-settings-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#4b387e}
+.pr-settings-grid input,.pr-settings-grid select{border:2px solid #e1d4f3;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;font-weight:700;color:#2d1d5b;background:#faf7ff;min-width:0}
+.pr-webhook-box{display:grid;gap:6px;margin-bottom:12px;padding:10px 12px;border-radius:12px;background:#f7f2ff;border:1px solid #e3d6f5;font-size:12px;color:#55467d}
+.pr-webhook-box>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pr-webhook-box code{font-size:11px;font-weight:800;color:#3c2276;background:#fff;padding:3px 7px;border-radius:6px;border:1px solid #e1d4f3;overflow-wrap:anywhere}
+
 .pr-admin-form{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
 .pr-admin-form label{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#4b387e}
 .pr-admin-form select,.pr-admin-form input{border:2px solid #e1d4f3;border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;font-weight:700;color:#2d1d5b;background:#faf7ff}
@@ -30,13 +39,16 @@
 .pr-license-row.used{background:#f7f5fa;opacity:.78}
 .pr-license-main code{font-size:14px;font-weight:900;color:#452988;margin-right:8px}
 .pr-license-main small{font-size:11px;color:#7e729c}
-.pr-license-state{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;color:#2b8554}
+.pr-license-state{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#2b8554}
 .pr-license-row.used .pr-license-state{color:#8b7e9f}
 .pr-copy-mini{border:1px solid #d5c5eb;background:#fff;color:#5a3b9a;border-radius:8px;padding:4px 9px;font:inherit;font-size:11px;font-weight:900;cursor:pointer}
 
+@media(max-width:850px){
+  .pr-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 @media(max-width:700px){
   .pr-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .pr-analysis-grid{grid-template-columns:1fr}
+  .pr-analysis-grid,.pr-settings-grid{grid-template-columns:1fr}
 }
 @media(max-width:480px){
   .pr-section,.pr-admin-card{padding:14px}

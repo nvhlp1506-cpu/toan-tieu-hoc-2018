@@ -33,3 +33,28 @@ CREATE TABLE IF NOT EXISTS user_progress (
   payload_json TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS payment_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  bank_code TEXT NOT NULL DEFAULT '',
+  account_no TEXT NOT NULL DEFAULT '',
+  account_name TEXT NOT NULL DEFAULT '',
+  price_semester INTEGER NOT NULL DEFAULT 49000,
+  price_year INTEGER NOT NULL DEFAULT 99000,
+  support_zalo TEXT NOT NULL DEFAULT '',
+  webhook_secret TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS payment_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_code TEXT UNIQUE NOT NULL,
+  user_id INTEGER NOT NULL,
+  plan_key TEXT NOT NULL,
+  plan_days INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  tx_ref TEXT,
+  paid_at TEXT,
+  created_at TEXT NOT NULL
+);
