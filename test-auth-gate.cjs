@@ -28,8 +28,9 @@ for (const sample of ['', 'abc', 'TOAN2018', 'Toán 5', 'Vương Quốc Toán H�
 }
 
 // 2. Verify code normalization and verification
-assert.equal(gate.verifyCode('TOAN2018'), true);
-assert.equal(gate.verifyCode('  toan2018  '), true);
+assert.equal(gate.verifyCode('nvh156'), true);
+assert.equal(gate.verifyCode('  NVH156  '), true);
+assert.equal(gate.verifyCode('TOAN2018'), false);
 assert.equal(gate.verifyCode('123456'), false);
 assert.equal(gate.verifyCode(''), false);
 assert.equal(gate.verifyCode(null), false);
@@ -38,7 +39,7 @@ assert.equal(gate.verifyCode(null), false);
 assert.equal(gate.isUnlocked(), false);
 assert.equal(gate.unlock('wrong'), false);
 assert.equal(gate.isUnlocked(), false);
-assert.equal(gate.unlock('toan2018'), true);
+assert.equal(gate.unlock('nvh156'), true);
 assert.equal(gate.isUnlocked(), true);
 gate.lock();
 assert.equal(gate.isUnlocked(), false);

@@ -1,8 +1,8 @@
 /* Cổng mã đăng nhập bảo vệ quyền truy cập ứng dụng trên web tĩnh. */
 (function () {
   const STORAGE_KEY = 'vqt-access-v1';
-  // SHA-256 của mã truy cập chuẩn hóa (TOAN2018)
-  const PASS_HASH = '1f2ba31c6448fa07671a86161f18979ef4a1db9b8bf1fb0d24f096e49ab53581';
+  // SHA-256 của mã truy cập chuẩn hóa
+  const PASS_HASH = 'de12383c1f8a69ffc47b40722510eb292d5ca25419ee4d9422d61ca5bb10deb7';
 
   const K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
