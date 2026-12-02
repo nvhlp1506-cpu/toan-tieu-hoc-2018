@@ -1,13 +1,13 @@
 const STAGES_PER_GRADE = 100;
 const GRADES = [
   {id:1,icon:'🌱',color:'#ffb976',soft:'#fff0df',tag:'Bắt đầu thật vui',intro:'Làm quen với các số đến 100, phép cộng trừ và những hình quen thuộc.',topics:[
-    ['g1-numbers','Số đến 100','Số và phép tính','So sánh lớn hơn, bé hơn trong phạm vi 100','🔢'],
+    ['g1-numbers','Số đến 100','Số và phép tính','So sánh số lớn nhất, bé nhất đến 100','🔢'],
     ['g1-add','Cộng và trừ','Số và phép tính','Cộng trừ và tìm số chưa biết không nhớ','➕'],
     ['g1-shapes','Nhận biết hình phẳng','Hình học và đo lường','Đếm hình tam giác, tròn, vuông, chữ nhật','🔷'],
     ['g1-measure','Đo độ dài','Hình học và đo lường','Cộng trừ độ dài bằng xăng-ti-mét','📏'],
     ['g1-data','Gộp và bớt đồ vật','Số và phép tính','Bài toán thực tế thêm, bớt nhóm đồ vật','🧺']]},
   {id:2,icon:'🚀',color:'#7ac5ef',soft:'#e7f7ff',tag:'Thêm nhiều khám phá',intro:'Khám phá số đến 1000, bảng nhân chia, đo lường và dữ liệu.',topics:[
-    ['g2-numbers','Số đến 1000','Số và phép tính','So sánh hai số trong phạm vi 1000','🔢'],
+    ['g2-numbers','Số đến 1000','Số và phép tính','So sánh số lớn nhất, bé nhất đến 1000','🔢'],
     ['g2-add','Cộng trừ trong 1000','Số và phép tính','Tính toán và vận dụng','➕'],
     ['g2-times','Bảng nhân và chia','Số và phép tính','Luyện bảng nhân 2 và 5','✖️'],
     ['g2-measure','Đổi đơn vị và lít','Hình học và đo lường','Đổi m, dm, cm và bài toán dung tích lít','📏'],

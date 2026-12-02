@@ -89,12 +89,20 @@
   function build(key, i) {
     let a, b, c, d, n, j, mode, answer, question, explanation;
     switch (key) {
-      case 'g1-numbers':
+      case 'g1-numbers': {
         mode = i % 2; j = Math.floor(i / 2);
-        a = 1 + j % 100; b = 1 + ((Math.floor(j / 100) + a) % 100);
-        return mode
-          ? numeric(`Số nào bé hơn: ${a} hay ${b}?`, Math.min(a, b), `So sánh ${a} và ${b}; số bé hơn là ${Math.min(a, b)}.`, i, '', 1, 100)
-          : numeric(`Số nào lớn hơn: ${a} hay ${b}?`, Math.max(a, b), `So sánh ${a} và ${b}; số lớn hơn là ${Math.max(a, b)}.`, i, '', 1, 100);
+        const base = 1 + (j % 85), gap = 1 + Math.floor(j / 85);
+        const n1 = base, n2 = ((base - 1 + gap) % 100) + 1;
+        const n3 = ((base - 1 + gap + 7) % 100) + 1, n4 = ((base - 1 + gap + 15) % 100) + 1;
+        const list = [n2, n4, n1, n3];
+        const target = mode ? Math.min(...list) : Math.max(...list);
+        const wrong = list.filter(x => x !== target);
+        return {
+          question: `Trong các số ${list.join(', ')}, số nào ${mode ? 'bé nhất' : 'lớn nhất'}?`,
+          explanation: `So sánh bốn số ${list.join(', ')}; số ${mode ? 'bé nhất' : 'lớn nhất'} là ${target}.`,
+          ...choices(target, wrong, i)
+        };
+      }
       case 'g1-add':
         mode = i % 3; j = Math.floor(i / 3); [a, b] = noCarryUnder100[j % noCarryUnder100.length];
         if (mode === 0) return numeric(`${a} + ${b} = ?`, a + b, `Cộng ${a} với ${b} được ${a + b}.`, i, '', 1, 100);
@@ -118,9 +126,20 @@
         return mode
           ? numeric(`Trong rổ có ${a + b} quả, lấy ra ${b} quả. Trong rổ còn lại bao nhiêu quả?`, a, `Lấy ${a + b} − ${b} = ${a} quả.`, i, ' quả', 1, 100)
           : numeric(`Giỏ A có ${a} quả và giỏ B có ${b} quả. Hai giỏ có tất cả bao nhiêu quả?`, a + b, `Cộng số quả trong hai giỏ: ${a} + ${b} = ${a + b} quả.`, i, ' quả', 1, 100);
-      case 'g2-numbers':
-        a = 100 + i % 900; b = 100 + ((Math.floor(i / 900) + a + 17) % 900);
-        return numeric(`Trong hai số ${a} và ${b}, số nào bé hơn?`, Math.min(a, b), `So sánh theo hàng trăm, chục, đơn vị; số bé hơn là ${Math.min(a, b)}.`, i);
+      case 'g2-numbers': {
+        mode = i % 2; j = Math.floor(i / 2);
+        const base = 100 + (j % 650), gap = 11 + Math.floor(j / 650) * 17;
+        const n1 = base, n2 = 100 + ((base - 100 + gap) % 900);
+        const n3 = 100 + ((base - 100 + gap + 23) % 900), n4 = 100 + ((base - 100 + gap + 109) % 900);
+        const list = [n2, n4, n1, n3];
+        const target = mode ? Math.max(...list) : Math.min(...list);
+        const wrong = list.filter(x => x !== target);
+        return {
+          question: `Trong các số ${list.join(', ')}, số nào ${mode ? 'lớn nhất' : 'bé nhất'}?`,
+          explanation: `So sánh theo hàng trăm, chục, đơn vị; số ${mode ? 'lớn nhất' : 'bé nhất'} là ${target}.`,
+          ...choices(target, wrong, i)
+        };
+      }
       case 'g2-add':
         mode = i % 2; j = Math.floor(i / 2); a = 100 + j % 500; b = 1 + Math.floor(j / 500);
         return mode ? numeric(`${a + b} − ${b} = ?`, a, `Lấy ${a + b} trừ ${b} được ${a}.`, i)

@@ -20,10 +20,14 @@ const matched = (q, pattern) => {
 function verifyMath(q) {
   let a, b, c, d, expected;
   switch (q.topic) {
-    case 'g1-numbers':
-      if (q.question.includes('lớn hơn')) { [a,b] = matched(q, /lớn hơn: (\d+) hay (\d+)/); expected = Math.max(a,b); }
-      else { [a,b] = matched(q, /bé hơn: (\d+) hay (\d+)/); expected = Math.min(a,b); }
+    case 'g1-numbers': case 'g2-numbers': {
+      const nums = matched(q, /các số (\d+), (\d+), (\d+), (\d+), số nào/);
+      expected = q.question.includes('lớn nhất') ? Math.max(...nums) : Math.min(...nums);
+      const optNums = q.options.map(number).sort((x, y) => x - y);
+      const sorted = [...nums].sort((x, y) => x - y);
+      assert.equal(optNums.join(','), sorted.join(','), `${q.id}: options must match the 4 numbers in the question`);
       break;
+    }
     case 'g1-add': {
       const missing = q.question.match(/^(\d+) \+ \? = (\d+)$/);
       if (missing) { expected = number(missing[2]) - number(missing[1]); break; }
@@ -54,7 +58,6 @@ function verifyMath(q) {
       if (q.question.includes('Giỏ A')) { [a,b] = matched(q, /giỏ A có (\d+) quả và giỏ B có (\d+) quả/i); expected = a + b; }
       else { [a,b] = matched(q, /rổ có (\d+) quả, lấy ra (\d+) quả/); expected = a - b; }
       break;
-    case 'g2-numbers': [a,b] = matched(q, /hai số (\d+) và (\d+)/); expected=Math.min(a,b); break;
     case 'g2-times':
       if (q.question.includes('chia đều')) { [a,b] = matched(q, /Có (\d+) .+ chia đều vào (\d+)/); expected=a/b; }
       else { [a,b] = matched(q, /Có (\d+) .+, mỗi .+ có (\d+) /); expected=a*b; }
