@@ -429,17 +429,32 @@
           </div>`;
           return;
         }
+        const pDay = cfg.plans.day || { label: 'Gói 1 ngày', amount: 10000, days: 1 };
+        const pMonth = cfg.plans.month || { label: 'Gói 1 tháng', amount: 29000, days: 30 };
+        const pYear = cfg.plans.year || { label: 'Gói 1 năm', amount: 99000, days: 365 };
+        const pLife = cfg.plans.lifetime || { label: 'Gói Vĩnh viễn', amount: 199000, days: 36500 };
         qrBody.innerHTML = `<div class="auth-plan-grid">
-          <button type="button" class="auth-plan-btn" data-plan-pick="semester">
-            <strong>${cfg.plans.semester.label}</strong>
-            <b>${viMoney.format(cfg.plans.semester.amount)}đ</b>
-            <small>90 ngày · Toàn bộ 5 lớp</small>
+          <button type="button" class="auth-plan-btn" data-plan-pick="day">
+            <strong>${pDay.label}</strong>
+            <b>${viMoney.format(pDay.amount)}đ</b>
+            <small>1 ngày · Trải nghiệm full</small>
+          </button>
+          <button type="button" class="auth-plan-btn" data-plan-pick="month">
+            <strong>${pMonth.label}</strong>
+            <b>${viMoney.format(pMonth.amount)}đ</b>
+            <small>30 ngày · Toàn bộ 5 lớp</small>
           </button>
           <button type="button" class="auth-plan-btn active" data-plan-pick="year">
-            <span class="auth-plan-tag">TIẾT KIỆM</span>
-            <strong>${cfg.plans.year.label}</strong>
-            <b>${viMoney.format(cfg.plans.year.amount)}đ</b>
+            <span class="auth-plan-tag">PHỔ BIẾN</span>
+            <strong>${pYear.label}</strong>
+            <b>${viMoney.format(pYear.amount)}đ</b>
             <small>365 ngày · Toàn bộ 5 lớp</small>
+          </button>
+          <button type="button" class="auth-plan-btn" data-plan-pick="lifetime">
+            <span class="auth-plan-tag">TIẾT KIỆM</span>
+            <strong>${pLife.label}</strong>
+            <b>${viMoney.format(pLife.amount)}đ</b>
+            <small>Vĩnh viễn · Trọn đời 5 lớp</small>
           </button>
         </div>
         <div id="authQrStage"></div>`;

@@ -39,8 +39,11 @@ CREATE TABLE IF NOT EXISTS payment_settings (
   bank_code TEXT NOT NULL DEFAULT '',
   account_no TEXT NOT NULL DEFAULT '',
   account_name TEXT NOT NULL DEFAULT '',
+  price_day INTEGER NOT NULL DEFAULT 10000,
+  price_month INTEGER NOT NULL DEFAULT 29000,
   price_semester INTEGER NOT NULL DEFAULT 49000,
   price_year INTEGER NOT NULL DEFAULT 99000,
+  price_lifetime INTEGER NOT NULL DEFAULT 199000,
   support_zalo TEXT NOT NULL DEFAULT '',
   webhook_secret TEXT NOT NULL,
   updated_at TEXT NOT NULL

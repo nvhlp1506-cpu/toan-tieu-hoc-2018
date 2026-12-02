@@ -68,7 +68,7 @@
   function adminPanelHtml() {
     const user = window.AuthGate?.currentUser?.();
     if (!user || user.role !== 'admin') return '';
-    const cfg = adminSettingsCache || { bank_code: '', account_no: '', account_name: '', price_semester: 49000, price_year: 99000, support_zalo: '', webhook_secret: '' };
+    const cfg = adminSettingsCache || { bank_code: '', account_no: '', account_name: '', price_day: 10000, price_month: 29000, price_semester: 49000, price_year: 99000, price_lifetime: 199000, support_zalo: '', webhook_secret: '' };
     const webhookUrl = `${window.AuthGate.API_BASE}/api/webhook/sepay`;
     const basePageUrl = typeof window !== 'undefined' && window.location ? `${window.location.origin}${window.location.pathname}` : 'https://nvhlp1506-cpu.github.io/toan-tieu-hoc-2018/';
 
@@ -81,7 +81,7 @@
             return `<div class="pr-license-row ${paid ? 'used' : 'avail'}">
               <div class="pr-license-main">
                 <code>${o.order_code}</code>
-                <small>${o.username || 'HS'} · ${Number(o.amount).toLocaleString('vi-VN')}đ (${o.plan_days} ngày)</small>
+                <small>${o.username || 'HS'} · ${Number(o.amount).toLocaleString('vi-VN')}đ (${o.plan_days >= 36500 ? 'Vĩnh viễn' : `${o.plan_days} ngày`})</small>
               </div>
               <div class="pr-license-state">
                 <span>${paid ? '✓ Đã thanh toán' : '⏳ Chờ thanh toán'}</span>
@@ -102,7 +102,7 @@
               return `<div class="pr-license-row ${used ? 'used' : 'avail'}">
                 <div class="pr-license-main">
                   <code>${item.code}</code>
-                  <small>${item.plan_days} ngày · ${item.note || 'Gói Pro'}</small>
+                  <small>${item.plan_days >= 36500 ? 'Vĩnh viễn' : `${item.plan_days} ngày`} · ${item.note || 'Gói Pro'}</small>
                 </div>
                 <div class="pr-license-state">
                   <span>${used ? `Đã dùng (${item.used_by_username || 'HS'})` : '✓ Chưa dùng'}</span>
@@ -137,11 +137,17 @@
           <label>Tên chủ TK (IN HOA không dấu)
             <input id="adminAccountName" type="text" value="${cfg.account_name || ''}" placeholder="VD: NGUYEN VAN HUY">
           </label>
-          <label>Giá Học kì 90 ngày (đ)
-            <input id="adminPriceSem" type="number" min="1000" step="1000" value="${cfg.price_semester || 49000}">
+          <label>Giá Gói 1 ngày (đ)
+            <input id="adminPriceDay" type="number" min="1000" step="1000" value="${cfg.price_day || 10000}">
           </label>
-          <label>Giá Cả năm 365 ngày (đ)
+          <label>Giá Gói 1 tháng 30 ngày (đ)
+            <input id="adminPriceMonth" type="number" min="1000" step="1000" value="${cfg.price_month || 29000}">
+          </label>
+          <label>Giá Gói 1 năm 365 ngày (đ)
             <input id="adminPriceYear" type="number" min="1000" step="1000" value="${cfg.price_year || 99000}">
+          </label>
+          <label>Giá Gói Vĩnh viễn (đ)
+            <input id="adminPriceLifetime" type="number" min="1000" step="1000" value="${cfg.price_lifetime || 199000}">
           </label>
           <label>Zalo / SĐT hỗ trợ
             <input id="adminZalo" type="text" value="${cfg.support_zalo || ''}" placeholder="VD: 0987654321">
@@ -158,7 +164,7 @@
         <h3>⚡ 2. Nâng Pro trực tiếp theo tên tài khoản</h3>
         <div class="pr-admin-form">
           <input id="adminUpgradeUser" type="text" placeholder="Tên đăng nhập (vd: minhanh5a)">
-          <select id="adminUpgradeDays"><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="365" selected>365 ngày</option></select>
+          <select id="adminUpgradeDays"><option value="1">1 ngày</option><option value="30">1 tháng (30 ngày)</option><option value="365" selected>1 năm (365 ngày)</option><option value="36500">Vĩnh viễn</option></select>
           <button type="button" class="realm-main-button" id="adminUpgradeUserBtn">👑 Nâng Pro ngay</button>
         </div>
       </div>
@@ -172,7 +178,7 @@
         <h3>🎟️ 4. Tạo mã kích hoạt dùng 1 lần / Link 1 chạm</h3>
         <div class="pr-admin-form">
           <label>Số lượng: <select id="adminLicenseCount"><option value="1">1 mã</option><option value="5" selected>5 mã</option><option value="10">10 mã</option></select></label>
-          <label>Thời hạn: <select id="adminLicenseDays"><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="365" selected>365 ngày</option></select></label>
+          <label>Thời hạn: <select id="adminLicenseDays"><option value="1">1 ngày</option><option value="30">1 tháng (30 ngày)</option><option value="365" selected>1 năm (365 ngày)</option><option value="36500">Vĩnh viễn</option></select></label>
           <input id="adminLicenseNote" type="text" placeholder="Ghi chú (VD: Lớp 5A)" maxlength="80">
           <button type="button" class="realm-main-button" id="adminCreateLicenseBtn">+ Tạo mã mới</button>
         </div>
@@ -290,8 +296,10 @@
             bankCode: document.getElementById('adminBankCode')?.value || '',
             accountNo: document.getElementById('adminAccountNo')?.value || '',
             accountName: document.getElementById('adminAccountName')?.value || '',
-            priceSemester: Number(document.getElementById('adminPriceSem')?.value || 49000),
+            priceDay: Number(document.getElementById('adminPriceDay')?.value || 10000),
+            priceMonth: Number(document.getElementById('adminPriceMonth')?.value || 29000),
             priceYear: Number(document.getElementById('adminPriceYear')?.value || 99000),
+            priceLifetime: Number(document.getElementById('adminPriceLifetime')?.value || 199000),
             supportZalo: document.getElementById('adminZalo')?.value || ''
           })
         });
@@ -314,7 +322,7 @@
           method: 'POST',
           body: JSON.stringify({ username, planDays })
         });
-        adminMessage = `✓ Đã nâng tài khoản "${res.user.username}" lên Pro (${planDays} ngày).`;
+        adminMessage = `✓ Đã nâng tài khoản "${res.user.username}" lên Pro (${planDays >= 36500 ? 'Vĩnh viễn' : `${planDays} ngày`}).`;
       } catch (err) {
         adminMessage = `Lỗi: ${err.message}`;
       } finally {

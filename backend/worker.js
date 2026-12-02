@@ -193,7 +193,7 @@ async function getPaymentSettings(db) {
     const secret = randomHex(18);
     const nowIso = new Date().toISOString();
     await db.prepare(
-      "INSERT OR IGNORE INTO payment_settings (id, bank_code, account_no, account_name, price_semester, price_year, support_zalo, webhook_secret, updated_at) VALUES (1, '', '', '', 49000, 99000, '', ?, ?)"
+      "INSERT OR IGNORE INTO payment_settings (id, bank_code, account_no, account_name, price_day, price_month, price_semester, price_year, price_lifetime, support_zalo, webhook_secret, updated_at) VALUES (1, '', '', '', 10000, 29000, 49000, 99000, 199000, '', ?, ?)"
     ).bind(secret, nowIso).run();
     row = await db.prepare('SELECT * FROM payment_settings WHERE id = 1').first();
   }
@@ -325,8 +325,10 @@ export default {
           accountName: s.account_name,
           supportZalo: s.support_zalo,
           plans: {
-            semester: { key: 'semester', label: 'Gói Học kì', days: 90, amount: s.price_semester },
-            year: { key: 'year', label: 'Gói Cả năm', days: 365, amount: s.price_year }
+            day: { key: 'day', label: 'Gói 1 ngày', days: 1, amount: s.price_day ?? 10000 },
+            month: { key: 'month', label: 'Gói 1 tháng', days: 30, amount: s.price_month ?? 29000 },
+            year: { key: 'year', label: 'Gói 1 năm', days: 365, amount: s.price_year ?? 99000 },
+            lifetime: { key: 'lifetime', label: 'Gói Vĩnh viễn', days: 36500, amount: s.price_lifetime ?? 199000 }
           }
         });
       }
@@ -339,9 +341,17 @@ export default {
           return json(request, { error: 'Quản trị viên chưa cấu hình tài khoản ngân hàng VietQR.' }, 400);
         }
         const body = await request.json().catch(() => ({}));
-        const planKey = body.planKey === 'semester' ? 'semester' : 'year';
-        const planDays = planKey === 'semester' ? 90 : 365;
-        const amount = planKey === 'semester' ? s.price_semester : s.price_year;
+        const PLANS = {
+          day: { days: 1, field: 'price_day', fallback: 10000 },
+          month: { days: 30, field: 'price_month', fallback: 29000 },
+          year: { days: 365, field: 'price_year', fallback: 99000 },
+          lifetime: { days: 36500, field: 'price_lifetime', fallback: 199000 },
+          semester: { days: 90, field: 'price_semester', fallback: 49000 }
+        };
+        const planKey = PLANS[body.planKey] ? body.planKey : 'year';
+        const planMeta = PLANS[planKey];
+        const planDays = planMeta.days;
+        const amount = Number(s[planMeta.field]) || planMeta.fallback;
         const nowIso = new Date().toISOString();
         const tempCode = `TMP-${randomHex(8)}`;
         const inserted = await db.prepare(
@@ -435,7 +445,7 @@ export default {
         if (path === '/api/admin/licenses' && request.method === 'POST') {
           const body = await request.json().catch(() => ({}));
           const count = Math.min(20, Math.max(1, Number(body.count) || 1));
-          const planDays = Math.min(3650, Math.max(1, Number(body.planDays) || 365));
+          const planDays = Math.min(36500, Math.max(1, Number(body.planDays) || 365));
           const note = String(body.note || '').trim().slice(0, 120);
           const nowIso = new Date().toISOString();
           const created = [];
@@ -460,14 +470,17 @@ export default {
           const bankCode = String(body.bankCode ?? current.bank_code).trim().toUpperCase().slice(0, 24);
           const accountNo = String(body.accountNo ?? current.account_no).trim().slice(0, 40);
           const accountName = String(body.accountName ?? current.account_name).trim().toUpperCase().slice(0, 80);
+          const priceDay = Math.max(1000, Number(body.priceDay ?? current.price_day) || 10000);
+          const priceMonth = Math.max(1000, Number(body.priceMonth ?? current.price_month) || 29000);
           const priceSemester = Math.max(1000, Number(body.priceSemester ?? current.price_semester) || 49000);
           const priceYear = Math.max(1000, Number(body.priceYear ?? current.price_year) || 99000);
+          const priceLifetime = Math.max(1000, Number(body.priceLifetime ?? current.price_lifetime) || 199000);
           const supportZalo = String(body.supportZalo ?? current.support_zalo).trim().slice(0, 40);
           const webhookSecret = String(body.webhookSecret || current.webhook_secret).trim().slice(0, 80);
           const nowIso = new Date().toISOString();
           await db.prepare(
-            'UPDATE payment_settings SET bank_code = ?, account_no = ?, account_name = ?, price_semester = ?, price_year = ?, support_zalo = ?, webhook_secret = ?, updated_at = ? WHERE id = 1'
-          ).bind(bankCode, accountNo, accountName, priceSemester, priceYear, supportZalo, webhookSecret, nowIso).run();
+            'UPDATE payment_settings SET bank_code = ?, account_no = ?, account_name = ?, price_day = ?, price_month = ?, price_semester = ?, price_year = ?, price_lifetime = ?, support_zalo = ?, webhook_secret = ?, updated_at = ? WHERE id = 1'
+          ).bind(bankCode, accountNo, accountName, priceDay, priceMonth, priceSemester, priceYear, priceLifetime, supportZalo, webhookSecret, nowIso).run();
           const updated = await getPaymentSettings(db);
           return json(request, { settings: updated });
         }
@@ -497,7 +510,7 @@ export default {
         if (path === '/api/admin/users/upgrade' && request.method === 'POST') {
           const body = await request.json().catch(() => ({}));
           const username = normalizeUsername(body.username);
-          const planDays = Math.min(3650, Math.max(1, Number(body.planDays) || 365));
+          const planDays = Math.min(36500, Math.max(1, Number(body.planDays) || 365));
           const targetUser = await db.prepare('SELECT * FROM users WHERE username = ?').bind(username).first();
           if (!targetUser) return json(request, { error: `Không tìm thấy tài khoản "${username}".` }, 404);
           const user = await grantProDays(db, targetUser, planDays);
