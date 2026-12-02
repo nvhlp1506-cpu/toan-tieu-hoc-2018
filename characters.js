@@ -322,7 +322,7 @@ document.addEventListener('keydown', event => {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
     if (!supportsWebGL() || document.querySelector('script[data-rig-loader]')) return;
     const s = document.createElement('script');
-    s.src = 'rigged-characters.js?v=20261202h';
+    s.src = 'rigged-characters.js?v=20261202i';
     s.defer = true;
     s.dataset.rigLoader = '1';
     (document.head || document.body)?.appendChild?.(s);

@@ -727,6 +727,10 @@
     const renderBeforeAuth = render;
     render = function () {
       renderBeforeAuth();
+      document.querySelectorAll('[data-view]').forEach(b => {
+        if (b.classList.contains('active')) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      });
       syncTopButtons();
       scheduleSync();
     };
