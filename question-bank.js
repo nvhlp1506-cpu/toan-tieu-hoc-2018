@@ -20,6 +20,12 @@
   const groupObjects = ['hộp bút', 'giỏ táo', 'túi bi', 'khay bánh', 'bó hoa', 'kệ sách', 'hộp kẹo', 'rổ cam'];
   const groupItems = ['chiếc bút', 'quả táo', 'viên bi', 'chiếc bánh', 'bông hoa', 'quyển sách', 'viên kẹo', 'quả cam'];
   const vehicles = ['Xe đạp', 'Xe buýt', 'Ô tô', 'Tàu hỏa', 'Thuyền máy'];
+  const g1ClockActivities = ['thức dậy', 'ăn sáng', 'vào lớp', 'tan học', 'ăn trưa', 'ngủ trưa', 'đọc sách', 'tập thể dục', 'ăn tối', 'đi ngủ'];
+  const g2ClockPlaces = ['ở nhà', 'ở lớp học'];
+  const g3RomanNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX'];
+  const g3RomanContexts = ['trên mặt đồng hồ', 'ở đầu chương sách', 'trên tấm thẻ', 'ở mục lục', 'trên bảng tên lớp', 'trên lịch treo tường', 'trên đồng xu', 'trên cột mốc', 'trên bìa vở', 'trên huy hiệu'];
+  const remainderPairs = [];
+  for (let div = 2; div <= 9; div++) for (let rem = 1; rem < div; rem++) remainderPairs.push([div, rem]);
   const g1Shapes = [['▲', 'hình tam giác'], ['●', 'hình tròn'], ['■', 'hình vuông'], ['▬', 'hình chữ nhật']];
   function grade3MultiplicationIsSuitable(value, multiplier) {
     let carries = 0, previousCarried = false, carry = 0;
@@ -117,7 +123,17 @@
         return numeric(`Trong dãy hình ${symbols.join(' ')}, có bao nhiêu ${shapeName} ${symbol}?`, a, `Đếm các ${shapeName} ${symbol} trong dãy, được ${a} hình.`, i, ' hình', 1, 100);
       }
       case 'g1-measure':
-        mode = i % 2; j = Math.floor(i / 2); [a, b] = noCarryUnder100[j % noCarryUnder100.length];
+        mode = i % 3; j = Math.floor(i / 3);
+        if (mode === 2) {
+          const h = 1 + (j % 12), r1 = Math.floor(j / 12), child = children[r1 % 10], act = g1ClockActivities[Math.floor(r1 / 10) % 10];
+          const w1 = h === 12 ? 1 : h + 1, w2 = h === 1 ? 12 : h - 1, w3 = ((h + 2) % 12) + 1;
+          return {
+            question: `Đồng hồ của ${child} khi ${act} có kim ngắn chỉ số ${h}, kim dài chỉ số 12. Đồng hồ chỉ mấy giờ?`,
+            explanation: `Khi kim dài chỉ số 12 và kim ngắn chỉ số ${h} thì đồng hồ chỉ ${h} giờ.`,
+            ...choices(`${h} giờ`, [`${w1} giờ`, `${w2} giờ`, `${w3} giờ`], i)
+          };
+        }
+        [a, b] = noCarryUnder100[j % noCarryUnder100.length];
         return mode
           ? numeric(`Một sợi dây dài ${a + b} cm, cắt đi ${b} cm. Sợi dây còn lại dài bao nhiêu xăng-ti-mét?`, a, `Trừ hai đoạn: ${a + b} − ${b} = ${a} cm.`, i, ' cm', 1, 100)
           : numeric(`Một sợi dây dài ${a} cm, nối thêm ${b} cm. Sợi dây dài bao nhiêu xăng-ti-mét?`, a + b, `Cộng hai đoạn: ${a} + ${b} = ${a + b} cm.`, i, ' cm', 1, 100);
@@ -150,7 +166,7 @@
         return mode ? numeric(`Có ${a * b} ${d} chia đều vào ${b} ${c}. Mỗi ${c} có bao nhiêu ${d}?`, a, `Vì ${a} × ${b} = ${a * b} nên ${a * b} : ${b} = ${a}.`, i)
           : numeric(`Có ${b} ${c}, mỗi ${c} có ${a} ${d}. Có tất cả bao nhiêu ${d}?`, a * b, `${a} × ${b} = ${a * b}.`, i);
       case 'g2-measure':
-        mode = i % 3; j = Math.floor(i / 3);
+        mode = i % 4; j = Math.floor(i / 4);
         if (mode === 0) {
           a = 1 + j % 16; b = Math.floor(j / 16);
           return numeric(`${a} m ${b} cm bằng bao nhiêu xăng-ti-mét?`, a * 100 + b, `1 m = 100 cm nên ${a} m ${b} cm = ${a * 100 + b} cm.`, i, ' cm', 10);
@@ -158,6 +174,16 @@
         if (mode === 1) {
           a = 1 + Math.floor(j / 9); b = 1 + j % 9;
           return numeric(`${a} dm ${b} cm bằng bao nhiêu xăng-ti-mét?`, a * 10 + b, `1 dm = 10 cm nên ${a} dm ${b} cm = ${a * 10 + b} cm.`, i, ' cm');
+        }
+        if (mode === 3) {
+          const min = (j % 2) ? 30 : 15, h = 1 + Math.floor(j / 2) % 12, ctxIdx = Math.floor(j / 24);
+          const child = children[ctxIdx % 10], place = g2ClockPlaces[Math.floor(ctxIdx / 10) % 2];
+          const altMin = min === 15 ? 30 : 15, nextH = (h % 12) + 1, prevH = h === 1 ? 12 : h - 1;
+          return {
+            question: `Đồng hồ của ${child} ${place} có kim ngắn chỉ qua số ${h}, kim dài chỉ số ${min === 15 ? 3 : 6}. Đồng hồ chỉ mấy giờ?`,
+            explanation: `Kim ngắn qua số ${h}, kim dài chỉ số ${min === 15 ? 3 : 6} (${min} phút) nên đồng hồ chỉ ${h} giờ ${min} phút.`,
+            ...choices(`${h} giờ ${min} phút`, [`${h} giờ ${altMin} phút`, `${nextH} giờ ${min} phút`, `${prevH} giờ ${min} phút`], i)
+          };
         }
         a = 5 + j % 30; b = 5 + Math.floor(j / 30);
         return numeric(`Can thứ nhất đựng ${a} lít nước, can thứ hai đựng ${b} lít nước. Cả hai can đựng bao nhiêu lít nước?`, a + b, `Cộng số lít nước ở hai can: ${a} + ${b} = ${a + b} lít.`, i, ' lít');
@@ -167,13 +193,53 @@
           ? numeric(`Biểu đồ tranh cho biết tổ 1 vẽ ${a + b} bức tranh, tổ 2 vẽ ${a} bức tranh. Tổ 1 vẽ nhiều hơn tổ 2 bao nhiêu bức tranh?`, b, `Lấy ${a + b} − ${a} = ${b} bức tranh.`, i, ' bức tranh')
           : numeric(`Biểu đồ cho biết lớp 2A trồng ${a} cây, lớp 2B trồng ${b} cây. Hai lớp trồng bao nhiêu cây?`, a + b, `Cộng hai số liệu: ${a} + ${b} = ${a + b} cây.`, i, ' cây');
       case 'g3-numbers':
+        if (i < 400) {
+          mode = i % 2; j = Math.floor(i / 2);
+          const val = 1 + (j % 20), roman = g3RomanNumerals[val - 1], ctx = g3RomanContexts[Math.floor(j / 20) % g3RomanContexts.length];
+          if (mode === 0) {
+            return numeric(`Chữ số La Mã ${roman} ${ctx} biểu thị số tự nhiên nào?`, val, `Chữ số La Mã ${roman} có giá trị là ${val}.`, i, '', 1, 20);
+          }
+          const wrongRomans = [];
+          for (let delta = 1; wrongRomans.length < 3; delta++) {
+            for (const sign of [1, -1]) {
+              const candVal = val + sign * delta;
+              if (candVal >= 1 && candVal <= 20 && candVal !== val) {
+                const candR = g3RomanNumerals[candVal - 1];
+                if (!wrongRomans.includes(candR)) wrongRomans.push(candR);
+              }
+              if (wrongRomans.length === 3) break;
+            }
+          }
+          return {
+            question: `Số ${val} viết bằng chữ số La Mã ${ctx} là gì?`,
+            explanation: `Số ${val} viết bằng chữ số La Mã là ${roman}.`,
+            ...choices(roman, wrongRomans, i)
+          };
+        }
         n = 10000 + i;
         return numeric(`Chữ số hàng nghìn của số ${fmt(n)} là chữ số nào?`, Math.floor(n / 1000) % 10, `Tách số ${fmt(n)} theo các hàng để tìm chữ số hàng nghìn.`, i);
       case 'g3-times':
-        mode = i % 2; j = Math.floor(i / 2);
+        mode = i % 3; j = Math.floor(i / 3);
         if (mode === 0) {
           b = 2 + j % 8; n = Math.floor(j / 8); c = grade3Multiplication[b]; a = c[n % c.length];
           return numeric(`${a} × ${b} = ?`, a * b, `Nhân ${a} với ${b} được ${a * b}.`, i, '', b);
+        }
+        if (mode === 2) {
+          [b, c] = remainderPairs[j % remainderPairs.length];
+          a = 3 + Math.floor(j / remainderPairs.length);
+          const dividend = a * b + c;
+          const wrongDiv = [`${a + 1} (dư ${c})`, `${a - 1} (dư ${c})`];
+          if (b >= 3) {
+            const altRem = c + 1 < b ? c + 1 : c - 1;
+            wrongDiv.push(`${a} (dư ${altRem})`);
+          } else {
+            wrongDiv.push(`${a + 2} (dư ${c})`);
+          }
+          return {
+            question: `Phép chia ${dividend} : ${b} có thương và số dư là bao nhiêu?`,
+            explanation: `Vì ${b} × ${a} + ${c} = ${dividend} (với ${c} < ${b}) nên ${dividend} : ${b} = ${a} (dư ${c}).`,
+            ...choices(`${a} (dư ${c})`, wrongDiv, i)
+          };
         }
         a = 10 + j % 50; b = 2 + Math.floor(j / 50) % 10; c = 2 + Math.floor(j / 500);
         return numeric(`Tính giá trị biểu thức: ${a} + ${b} × ${c} = ?`, a + b * c, `Thực hiện nhân trước, cộng sau: ${b} × ${c} = ${b * c}, rồi ${a} + ${b * c} = ${a + b * c}.`, i);
@@ -215,7 +281,7 @@
         if (mode === 2) return numeric(`${fmt(a)} × ${b} = ?`, a * b, `${fmt(a)} × ${b} = ${fmt(a * b)}.`, i, '', b);
         return numeric(`${fmt(a * b)} : ${b} = ?`, a, `Vì ${fmt(a)} × ${b} = ${fmt(a * b)} nên thương là ${fmt(a)}.`, i);
       case 'g4-fractions':
-        mode = i % 3; j = Math.floor(i / 3);
+        mode = i % 4; j = Math.floor(i / 4);
         if (mode === 0) {
           d = 21 + j % 20; a = 1 + Math.floor(j / 20) % 10; b = 1 + Math.floor(j / 200);
           return fraction(`${a}/${d} + ${b}/${d} = ?`, a + b, d, `Cộng tử số ${a} + ${b} = ${a + b}, giữ nguyên mẫu số ${d}.`, i);
@@ -223,6 +289,15 @@
         if (mode === 1) {
           d = 21 + j % 20; a = 8 + Math.floor(j / 20) % 10; b = 1 + Math.floor(j / 200);
           return fraction(`${a}/${d} − ${b}/${d} = ?`, a - b, d, `Trừ tử số ${a} − ${b} = ${a - b}, giữ nguyên mẫu số ${d}.`, i);
+        }
+        if (mode === 3) {
+          const sub = j % 2, k = Math.floor(j / 2);
+          b = 2 + (k % 5); a = 1 + (Math.floor(k / 5) % 5);
+          d = 3 + (Math.floor(k / 25) % 5); c = 1 + Math.floor(k / 125);
+          if (sub === 0) {
+            return fraction(`${a}/${b} × ${c}/${d} = ?`, a * c, b * d, `Nhân tử số với tử số, mẫu số với mẫu số: (${a} × ${c})/(${b} × ${d}) = ${a * c}/${b * d}.`, i);
+          }
+          return fraction(`${a}/${b} : ${c}/${d} = ?`, a * d, b * c, `Lấy ${a}/${b} nhân với phân số đảo ngược ${d}/${c}: (${a} × ${d})/(${b} × ${c}) = ${a * d}/${b * c}.`, i);
         }
         d = 21 + j % 25; a = 1 + Math.floor(j / 25) % 8; b = 2 + Math.floor(j / 200);
         return fraction(`${a}/${d} × ${b} = ?`, a * b, d, `Nhân tử số ${a} × ${b} = ${a * b}, giữ nguyên mẫu số ${d}.`, i);
@@ -251,12 +326,18 @@
         return mode ? fraction(`Tính phân số: ${a}/${d} − ${b}/${d} = ?`, a - b, d, `Trừ tử số ${a} − ${b} = ${a - b}, giữ mẫu số ${d}.`, i)
           : fraction(`Tính phân số: ${a}/${d} + ${b}/${d} = ?`, a + b, d, `Cộng tử số ${a} + ${b} = ${a + b}, giữ mẫu số ${d}.`, i);
       case 'g5-decimals':
-        mode = i % 3; j = Math.floor(i / 3);
+        mode = i % 4; j = Math.floor(i / 4);
         if (mode === 2) {
           a = 11 + j % 250; b = 2 + Math.floor(j / 250); n = a * b;
           question = `${tenth(a)} × ${b} = ?`;
           explanation = `Nhân số thập phân: ${tenth(a)} × ${b} = ${tenth(n)}.`;
           return {question, explanation, ...choices(tenth(n), [tenth(n + 1), tenth(n - 1), tenth(n + 10)], i)};
+        }
+        if (mode === 3) {
+          b = 2 + (j % 8); c = 11 + Math.floor(j / 8); n = c * b;
+          question = `${tenth(n)} : ${b} = ?`;
+          explanation = `Chia số thập phân cho số tự nhiên: ${tenth(n)} : ${b} = ${tenth(c)}.`;
+          return {question, explanation, ...choices(tenth(c), [tenth(c + 1), tenth(c - 1), tenth(c + 10)], i)};
         }
         a = 100 + j % 300; b = 1 + Math.floor(j / 300);
         n = mode ? a - b : a + b;
@@ -321,20 +402,38 @@
   function remaining(key) {
     return Math.max(0, (counts[key] || 0) - cursorFor(key));
   }
-  function next(key) {
+  function topicIndexFor(key, cursor) {
+    const count = counts[key];
+    const hash = [...key].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 0) >>> 0;
+    return (cursor * 37 + hash) % count;
+  }
+  function peek(key, offset = 0) {
     const count = counts[key];
     if (!count) return null;
-    const storageKey = `vqt-bank-cursor-${key}`;
-    const cursor = cursorFor(key);
-    if (cursor >= count) return null;
-    const hash = [...key].reduce((sum, char) => sum * 31 + char.charCodeAt(0), 0) >>> 0;
-    const index = (cursor * 37 + hash) % count;
-    memoryCursors[key] = cursor + 1;
-    try { localStorage.setItem(storageKey, String(cursor + 1)); } catch {}
-    return at(key, index);
+    const step = Math.floor(Number(offset) || 0);
+    if (step < 0) return null;
+    const pos = cursorFor(key) + step;
+    if (pos >= count) return null;
+    return at(key, topicIndexFor(key, pos));
+  }
+  function consume(key, n = 1) {
+    const count = counts[key];
+    if (!count) return 0;
+    const steps = Math.max(0, Math.floor(Number(n) || 0));
+    if (!steps) return remaining(key);
+    const nextCursor = Math.min(count, cursorFor(key) + steps);
+    memoryCursors[key] = nextCursor;
+    try { localStorage.setItem(`vqt-bank-cursor-${key}`, String(nextCursor)); } catch {}
+    return Math.max(0, count - nextCursor);
+  }
+  function next(key) {
+    const q = peek(key, 0);
+    if (!q) return null;
+    consume(key, 1);
+    return q;
   }
   window.MathQuestionBank = Object.freeze({
-    counts, total, source, curriculumReference, at, next, remaining,
+    counts, total, source, curriculumReference, at, peek, consume, next, remaining,
     countForGrade: grade => Object.entries(counts).filter(([key]) => Number(key[1]) === grade).reduce((sum, [,n]) => sum + n, 0)
   });
 })();

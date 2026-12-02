@@ -119,7 +119,7 @@ function characterEvolutionRoad(skin, state) {
       const level = index < 0 ? 1 : characterEvoLevel(form);
       const status = owned ? '✓ Đã mở' : index < 0 ? `🔒 ${cost} xu` : `🔒 Cấp ${level} · ${cost} xu`;
       return `<button class="evolution-form ${stage === index ? 'active' : ''}" data-preview-form="${skin.id}" data-form-index="${index}" aria-pressed="${stage === index}">
-        <span class="evolution-step">${step + 1}</span><img src="${form.img}" alt="" loading="lazy">
+        <span class="evolution-step">${step + 1}</span><img src="${form.img}" alt="" loading="lazy" decoding="async">
         <span class="evolution-form-copy"><b>${form.name}</b><small>${status}</small></span><span class="evolution-form-arrow">›</span>
       </button>`;
     }).join('')}</div>
@@ -165,7 +165,7 @@ function characterPage() {
       <div class="character-grid">${shown.map(c => {
         const isOwned = state.owned.includes(c.id), isEquipped = state.equipped === c.id;
         return `<button class="character-tile ${state.preview === c.id ? 'selected' : ''}" data-preview-character="${c.id}" aria-pressed="${state.preview === c.id}">
-          <div class="character-tile-art"><img src="${characterImage(c, state)}" alt="" loading="lazy"></div>
+          <div class="character-tile-art"><img src="${characterImage(c, state)}" alt="" loading="lazy" decoding="async"></div>
           <strong>${c.name}</strong><small>${isEquipped ? '✓ Đang chiến đấu' : isOwned ? 'Đã mở khóa' : `🔒 ${characterCost(c)} xu`}</small>
         </button>`;
       }).join('')}</div></section>
@@ -173,7 +173,7 @@ function characterPage() {
         <div class="detail-header"><span>${characterLabel(selected)}</span><span>${characterOwnsForm(selected, stage, state) ? '✓ ĐÃ MỞ KHÓA' : '👁 XEM TRƯỚC'}</span></div>
         <div class="character-spotlight" data-character-stage data-idle-image="${form.img}" tabindex="0" role="group" aria-label="Sân khấu nhân vật ${form.name}. Dùng phím mũi tên để di chuyển, phím lên để nhảy, phím cách để tung chiêu." style="--stage-x:${characterStageOffset}px">
           <div class="spotlight-aura"></div><div class="spotlight-floor"></div>
-          <div class="character-stage-performer"><div class="rig-3d" data-rig-character="${selected.id}" data-rig-evolution="${stage + 1}" role="img" aria-label="Ảnh nhân vật ${form.name} đang cử động"></div><img src="${form.img}" alt="Nhân vật ${form.name}" class="detail-character-img rig-fallback"></div>
+          <div class="character-stage-performer"><div class="rig-3d" data-rig-character="${selected.id}" data-rig-evolution="${stage + 1}" role="img" aria-label="Ảnh nhân vật ${form.name} đang cử động"></div><img src="${form.img}" alt="Nhân vật ${form.name}" class="detail-character-img rig-fallback" decoding="async"></div>
           <div class="stage-spell" aria-live="polite"></div>
           <span class="stage-hint">Kéo nhân vật hoặc dùng các nút bên dưới</span>
         </div>
@@ -304,3 +304,33 @@ document.addEventListener('keydown', event => {
     characterAnimate('fire');
   }
 });
+
+(function setupLazyRigLoader() {
+  if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  let webglChecked = null;
+  function supportsWebGL() {
+    if (webglChecked !== null) return webglChecked;
+    try {
+      const c = document.createElement('canvas');
+      webglChecked = !!(window.WebGLRenderingContext && (c.getContext('webgl') || c.getContext('webgl2') || c.getContext('experimental-webgl')));
+    } catch { webglChecked = false; }
+    return webglChecked;
+  }
+  function loadRiggedEngineIfNeeded() {
+    if (!document.querySelector('.rig-3d[data-rig-character]')) return;
+    if (window.RiggedCharacters?.mountAll) { window.RiggedCharacters.mountAll(); return; }
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    if (!supportsWebGL() || document.querySelector('script[data-rig-loader]')) return;
+    const s = document.createElement('script');
+    s.src = 'rigged-characters.js?v=20261202h';
+    s.defer = true;
+    s.dataset.rigLoader = '1';
+    (document.head || document.body)?.appendChild?.(s);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadRiggedEngineIfNeeded);
+  else loadRiggedEngineIfNeeded();
+  const mainEl = document.getElementById('mainContent');
+  if (mainEl && typeof MutationObserver === 'function') {
+    new MutationObserver(loadRiggedEngineIfNeeded).observe(mainEl, { childList: true });
+  }
+})();

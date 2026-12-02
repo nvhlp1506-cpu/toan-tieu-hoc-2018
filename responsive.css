@@ -209,3 +209,6 @@ img,canvas,svg{max-width:100%}
 @media(max-width:360px){
   .arena-shop-items{grid-template-columns:1fr}
 }
+@media(prefers-reduced-motion:reduce){
+  .battle-flash.burst,.auth-submit:hover,.arena-practice-grid button:hover{animation:none!important;transform:none!important}
+}

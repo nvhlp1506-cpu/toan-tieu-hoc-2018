@@ -716,7 +716,9 @@
     getToken,
     apiRequest,
     openUpgradeModal,
-    syncProgress
+    syncProgress,
+    collectProgressPayload,
+    applyProgressPayload
   });
 
   if (typeof document === 'undefined') return;

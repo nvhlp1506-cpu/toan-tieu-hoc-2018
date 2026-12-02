@@ -27,6 +27,54 @@
   }
 
   function renderClock(q) {
+    const m1 = q.question.match(/kim ngắn chỉ số (\d+), kim dài chỉ số 12/);
+    if (m1) {
+      const hourNum = Number(m1[1]);
+      const hourAngle = ((hourNum % 12) * 30 - 90) * Math.PI / 180;
+      const hx = 60 + Math.cos(hourAngle) * 26;
+      const hy = 60 + Math.sin(hourAngle) * 26;
+      const marks = Array.from({ length: 12 }, (_, i) => {
+        const ang = (i * 30 - 90) * Math.PI / 180;
+        const x1 = 60 + Math.cos(ang) * 44, y1 = 60 + Math.sin(ang) * 44;
+        const x2 = 60 + Math.cos(ang) * 49, y2 = 60 + Math.sin(ang) * 49;
+        const nx = 60 + Math.cos(ang) * 37, ny = 60 + Math.sin(ang) * 37 + 3.5;
+        return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#8c74b8" stroke-width="2"/>
+          <text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="#48337c">${i === 0 ? 12 : i}</text>`;
+      }).join('');
+      const svg = `<svg viewBox="0 0 120 120" class="qv-svg qv-clock">
+        <circle cx="60" cy="60" r="52" fill="#fff" stroke="#6c49b8" stroke-width="4"/>
+        ${marks}
+        <line x1="60" y1="60" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#352267" stroke-width="4" stroke-linecap="round"/>
+        <line x1="60" y1="60" x2="60" y2="20" stroke="#ec4899" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="4" fill="#352267"/>
+      </svg>`;
+      return wrap(svg, 'Xem kim ngắn và kim dài trên mặt đồng hồ');
+    }
+    const m2 = q.question.match(/kim ngắn chỉ qua số (\d+), kim dài chỉ số (3|6)/);
+    if (m2) {
+      const hourNum = Number(m2[1]);
+      const minNum = m2[2] === '3' ? 15 : 30;
+      const hourAngle = (((hourNum % 12) + minNum / 60) * 30 - 90) * Math.PI / 180;
+      const minAngle = (minNum * 6 - 90) * Math.PI / 180;
+      const hx = 60 + Math.cos(hourAngle) * 26, hy = 60 + Math.sin(hourAngle) * 26;
+      const mx = 60 + Math.cos(minAngle) * 40, my = 60 + Math.sin(minAngle) * 40;
+      const marks = Array.from({ length: 12 }, (_, i) => {
+        const ang = (i * 30 - 90) * Math.PI / 180;
+        const x1 = 60 + Math.cos(ang) * 44, y1 = 60 + Math.sin(ang) * 44;
+        const x2 = 60 + Math.cos(ang) * 49, y2 = 60 + Math.sin(ang) * 49;
+        const nx = 60 + Math.cos(ang) * 37, ny = 60 + Math.sin(ang) * 37 + 3.5;
+        return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#8c74b8" stroke-width="2"/>
+          <text x="${nx.toFixed(1)}" y="${ny.toFixed(1)}" text-anchor="middle" font-size="9" font-weight="800" fill="#48337c">${i === 0 ? 12 : i}</text>`;
+      }).join('');
+      const svg = `<svg viewBox="0 0 120 120" class="qv-svg qv-clock">
+        <circle cx="60" cy="60" r="52" fill="#fff" stroke="#6c49b8" stroke-width="4"/>
+        ${marks}
+        <line x1="60" y1="60" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#352267" stroke-width="4" stroke-linecap="round"/>
+        <line x1="60" y1="60" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#ec4899" stroke-width="2.5" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="4" fill="#352267"/>
+      </svg>`;
+      return wrap(svg, 'Quan sát vị trí kim ngắn và kim dài');
+    }
     const m = q.question.match(/chỉ (\d+):00\.\s*Sau (\d+) phút/);
     if (!m) return '';
     const hour = Number(m[1]) % 12;
@@ -168,6 +216,8 @@
     if (!q || !q.question) return '';
     switch (q.topic) {
       case 'g1-shapes': return renderShapes(q);
+      case 'g1-measure':
+      case 'g2-measure':
       case 'g3-time': return renderClock(q);
       case 'g3-fractions': return renderFractionBar(q);
       case 'g3-perimeter': return renderRectOrSquare(q);

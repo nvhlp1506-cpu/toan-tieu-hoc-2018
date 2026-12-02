@@ -51,7 +51,8 @@ function verifyMath(q) {
       break;
     }
     case 'g1-measure':
-      if (q.question.includes('nối thêm')) { [a,b] = matched(q, /dài (\d+) cm, nối thêm (\d+) cm/); expected = a + b; }
+      if (q.question.includes('Đồng hồ')) { [a] = matched(q, /kim ngắn chỉ số (\d+), kim dài chỉ số 12/); expected = a; }
+      else if (q.question.includes('nối thêm')) { [a,b] = matched(q, /dài (\d+) cm, nối thêm (\d+) cm/); expected = a + b; }
       else { [a,b] = matched(q, /dài (\d+) cm, cắt đi (\d+) cm/); expected = a - b; }
       break;
     case 'g1-data':
@@ -63,6 +64,13 @@ function verifyMath(q) {
       else { [a,b] = matched(q, /Có (\d+) .+, mỗi .+ có (\d+) /); expected=a*b; }
       break;
     case 'g2-measure':
+      if (q.question.includes('Đồng hồ')) {
+        const cm = q.question.match(/kim ngắn chỉ qua số (\d+), kim dài chỉ số (3|6)/);
+        assert.ok(cm, q.question);
+        const min = cm[2] === '3' ? 15 : 30;
+        assert.equal(q.answer, `${cm[1]} giờ ${min} phút`, `${q.id}: ${q.question} → ${q.answer}`);
+        return;
+      }
       if (q.question.includes(' m ')) { [a,b] = matched(q, /(\d+) m (\d+) cm/); expected = a * 100 + b; }
       else if (q.question.includes(' dm ')) { [a,b] = matched(q, /(\d+) dm (\d+) cm/); expected = a * 10 + b; }
       else { [a,b] = matched(q, /nhất đựng (\d+) lít .+, can thứ hai đựng (\d+) lít/); expected = a + b; }
@@ -71,8 +79,27 @@ function verifyMath(q) {
       if (q.question.includes('2A trồng')) { [a,b] = matched(q, /2A trồng (\d+) cây, lớp 2B trồng (\d+) cây/); expected = a + b; }
       else { [a,b] = matched(q, /tổ 1 vẽ (\d+) bức tranh, tổ 2 vẽ (\d+) bức tranh/); expected = a - b; }
       break;
-    case 'g3-numbers': [a] = matched(q, /số ([\d.]+) là/); expected=Math.floor(a/1000)%10; break;
+    case 'g3-numbers': {
+      const romanMap = {I:1,II:2,III:3,IV:4,V:5,VI:6,VII:7,VIII:8,IX:9,X:10,XI:11,XII:12,XIII:13,XIV:14,XV:15,XVI:16,XVII:17,XVIII:18,XIX:19,XX:20};
+      const r2n = q.question.match(/^Chữ số La Mã ([IVX]+) /);
+      if (r2n) { expected = romanMap[r2n[1]]; assert.ok(expected >= 1 && expected <= 20); break; }
+      const n2r = q.question.match(/^Số (\d+) viết bằng chữ số La Mã /);
+      if (n2r) {
+        assert.equal(romanMap[q.answer], Number(n2r[1]), `${q.id}: ${q.question} → ${q.answer}`);
+        return;
+      }
+      [a] = matched(q, /số ([\d.]+) là/); expected=Math.floor(a/1000)%10; break;
+    }
     case 'g3-times':
+      if (q.question.includes('số dư')) {
+        const dm = q.question.match(/Phép chia (\d+) : (\d+) có thương và số dư/);
+        assert.ok(dm, q.question);
+        const dividend = Number(dm[1]), divisor = Number(dm[2]);
+        const qVal = Math.floor(dividend / divisor), rem = dividend % divisor;
+        assert.ok(rem > 0 && rem < divisor, `${q.id}: số dư không hợp lệ`);
+        assert.equal(q.answer, `${qVal} (dư ${rem})`, `${q.id}: ${q.question} → ${q.answer}`);
+        return;
+      }
       if (q.question.includes('+')) { [a,b,c] = matched(q, /(\d+) \+ (\d+) × (\d+) =/); expected = a + b * c; }
       else { [a,b] = matched(q, /(\d+) × (\d+) =/); expected = a * b; }
       break;
@@ -99,6 +126,12 @@ function verifyMath(q) {
         assert.equal(q.answer, `${number(mul[1]) * number(mul[3])}/${number(mul[2])}`);
         return;
       }
+      const mulDiv2 = q.question.match(/(\d+)\/(\d+) ([×:]) (\d+)\/(\d+) =/);
+      if (mulDiv2) {
+        const na = number(mulDiv2[1]), nb = number(mulDiv2[2]), nc = number(mulDiv2[4]), nd = number(mulDiv2[5]);
+        assert.equal(q.answer, mulDiv2[3] === '×' ? `${na * nc}/${nb * nd}` : `${na * nd}/${nb * nc}`);
+        return;
+      }
       const result=q.question.match(/(\d+)\/(\d+) ([+−]) (\d+)\/(\d+)/);
       assert.ok(result,q.question);
       a=number(result[1]); d=number(result[2]); b=number(result[4]);
@@ -117,6 +150,8 @@ function verifyMath(q) {
     case 'g5-decimals': {
       const mul = q.question.match(/([\d,]+) × (\d+) =/);
       if (mul) { expected = Math.round(number(mul[1]) * number(mul[2]) * 10) / 10; break; }
+      const div = q.question.match(/([\d,]+) : (\d+) =/);
+      if (div) { expected = Math.round((number(div[1]) / number(div[2])) * 10) / 10; break; }
       const result=q.question.match(/([\d,]+) ([+−]) ([\d,]+) =/);
       assert.ok(result,q.question);
       expected=result[2]==='+'?number(result[1])+number(result[3]):number(result[1])-number(result[3]);
@@ -162,7 +197,7 @@ for (const [topic, count] of Object.entries(bank.counts)) {
       assert.ok(number(option.match(/\d+/)[0]) <= 100, `${q.id}: lựa chọn vượt phạm vi 100`);
     }
     verifyMath(q);
-    if (q.grade === 1 && ['g1-add', 'g1-measure', 'g1-data'].includes(topic)) {
+    if (q.grade === 1 && ((topic === 'g1-add') || (topic === 'g1-data') || (topic === 'g1-measure' && !q.question.includes('Đồng hồ')))) {
       let operands;
       if (topic === 'g1-add') {
         const add = q.question.match(/^(?:Tính: )?(\d+) \+ (\d+) =/);
@@ -181,7 +216,7 @@ for (const [topic, count] of Object.entries(bank.counts)) {
       assert.ok(operands[0] >= 1 && operands[1] >= 1 && operands[0] + operands[1] <= 100 && operands[0] % 10 + operands[1] % 10 < 10,
         `${q.id}: phép tính lớp 1 có nhớ hoặc vượt 100`);
     }
-    if (topic === 'g3-times' && !q.question.includes('+')) {
+    if (topic === 'g3-times' && !q.question.includes('+') && !q.question.includes('số dư')) {
       const [multiplicand, multiplier] = matched(q, /(\d+) × (\d+) =/);
       let value = multiplicand, carry = 0, carries = 0, previousCarried = false;
       while (value > 0) {
@@ -206,6 +241,14 @@ for (let grade = 1; grade <= 5; grade++) {
 }
 const first = bank.next('g1-add'), second = bank.next('g1-add');
 assert.notEqual(first.id, second.id);
+const beforePeek = bank.remaining('g1-measure');
+const peek0 = bank.peek('g1-measure', 0), peek1 = bank.peek('g1-measure', 1);
+assert.ok(peek0 && peek1 && peek0.id !== peek1.id);
+assert.equal(bank.remaining('g1-measure'), beforePeek);
+assert.equal(bank.next('g1-measure').id, peek0.id);
+assert.equal(bank.remaining('g1-measure'), beforePeek - 1);
+bank.consume('g1-measure', 2);
+assert.equal(bank.remaining('g1-measure'), beforePeek - 3);
 const sequenceState = new Map();
 const sequenceContext = vm.createContext({window: {}, localStorage: {
   getItem: key => sequenceState.get(key) || null,

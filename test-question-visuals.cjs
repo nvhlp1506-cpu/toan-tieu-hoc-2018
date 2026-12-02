@@ -17,6 +17,9 @@ assert.ok(visuals && typeof visuals.renderFor === 'function');
 
 const checks = [
   ['g1-shapes', 0, '<polygon', 'g1-shapes SVG'],
+  ['g1-measure', 2, '<circle', 'g1-measure whole-hour analog clock SVG'],
+  ['g1-measure', 0, '', 'g1-measure cm question has no clock'],
+  ['g2-measure', 3, '<circle', 'g2-measure quarter/half-hour analog clock SVG'],
   ['g3-time', 0, '<circle', 'g3-time analog clock SVG'],
   ['g3-time', 1, '', 'g3-time unit conversion has no clock'],
   ['g3-fractions', 0, '<rect', 'g3-fractions bar SVG'],

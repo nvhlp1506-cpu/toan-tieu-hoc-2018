@@ -1,36 +1,36 @@
 # Kiểm định kho câu hỏi Toán tiểu học
 
-Ngày kiểm định: 01/12/2026. Phạm vi: `question-bank.js` trong dự án `D:\toan-tieu-hoc-2018`. Thư mục tham khảo chỉ được đọc, không sửa.
+Ngày kiểm định cập nhật: 02/12/2026. Phạm vi: `question-bank.js` và `question-visuals.js` trong dự án `D:\toan-tieu-hoc-2018`. Thư mục tham khảo chỉ được đọc, không sửa.
 
 ## Kết quả kiểm tra tự động
 
-Chạy `node test-question-bank.cjs` để duyệt toàn bộ 100.000 câu, gồm 20.000 câu mỗi lớp và 27 chủ đề. Bài kiểm tra xác nhận:
+Chạy `node test-question-bank.cjs`, `node test-question-visuals.cjs`, `node test-arena-stages.cjs` và `node test-topic-practice.cjs` để duyệt toàn bộ 100.000 câu (20.000 câu mỗi lớp, 27 chủ đề) và luồng luyện tập:
 
-- 100.000 ID khác nhau và 100.000 **chuỗi câu hỏi** khác nhau.
+- 100.000 ID khác nhau và 100.000 **chuỗi câu hỏi** khác nhau, giữ nguyên ánh xạ `counts` và khóa tiến độ `vtn-progress`, `vqt-bank-cursor-*`.
 - Mỗi câu có bốn lựa chọn khác nhau, đúng một lựa chọn khớp đáp án lưu trong dữ liệu.
-- Kết quả của từng dạng toán được tính lại từ nội dung câu hỏi, không chỉ so với công thức sinh câu.
-- Các câu lớp 1 thuộc dạng cộng trừ và bài toán cộng trong phạm vi 100 đều không có nhớ; các lựa chọn số học lớp 1 không vượt 100.
-- Phân số lớp 3 chỉ ở dạng 1/2 đến 1/9. Phép nhân lớp 3 giới hạn tối đa hai lượt nhớ không liên tiếp, kết quả không vượt 99.999.
-- Trình tự luyện không lặp ID trong một chủ đề, không phát lại câu sau khi hết chủ đề.
+- Kết quả của từng dạng toán được tự tính lại từ nội dung câu hỏi, không chỉ so với công thức sinh câu.
+- Các câu lớp 1 thuộc dạng cộng trừ, đo độ dài và bài toán gộp/bớt đều không có nhớ; các lựa chọn lớp 1 (kể cả bài đọc giờ đúng 1–12 giờ) đều không vượt 100.
+- Phân số lớp 3 chỉ ở dạng 1/2 đến 1/9 kèm thanh ô minh họa. Phép nhân lớp 3 giới hạn tối đa hai lượt nhớ không liên tiếp, kết quả không vượt 99.999.
+- Trình tự luyện dùng `peek`/`consume`: không lặp ID, không trừ mất câu khi học sinh mở rồi thoát chưa trả lời, tạo lượt ngắn đúng số câu thực tế khi kho còn 1–4 câu, và thông báo rõ khi hết câu hoặc kho tạm thời không khả dụng.
 
-Chạy `node test-arena-stages.cjs` để xác nhận 500 ải, chủ đề được mở dần và chế độ luyện không làm thay đổi tiến độ ải.
+## Dạng bài đã bổ sung & đối chiếu chương trình
 
-## Vấn đề đã sửa
+1. **Lớp 1 (`g1-measure`)**: Bổ sung dạng đọc **giờ đúng** (kim ngắn chỉ số 1–12, kim dài chỉ số 12) kèm đồng hồ kim SVG trực quan.
+2. **Lớp 2 (`g2-measure`)**: Bổ sung dạng **đọc đồng hồ 15 phút và 30 phút** (kim dài chỉ số 3 hoặc 6) kèm đồng hồ kim SVG và mô tả vị trí kim giờ chỉ qua số giờ.
+3. **Lớp 3 (`g3-numbers`)**: Bổ sung **chữ số La Mã I–XX** (hai chiều đọc/viết, 400 câu đầu chủ đề) giữ nguyên 4.600 câu nhận biết hàng nghìn phía sau.
+4. **Lớp 3 (`g3-times`)**: Bổ sung **phép chia có dư** (chia cho 2–9, số dư hợp lệ nhỏ hơn số chia, kiểm chứng bằng phép nhân ngược + dư).
+5. **Lớp 4 (`g4-fractions`)**: Bổ sung **nhân và chia hai phân số**, bổ sung cho phép cộng, trừ cùng mẫu và nhân với số tự nhiên.
+6. **Lớp 5 (`g5-decimals`, `g5-volume`, `g5-data`)**: Bổ sung **chia số thập phân cho số tự nhiên**; đã có sẵn **diện tích hình thang** (kèm hình minh họa đường cao SVG), **nhân số thập phân** và **biểu đồ cột / hình quạt tròn SVG**.
+7. **Hình vẽ trực quan (`question-visuals.js`)**: Đã có SVG cho dãy hình lớp 1, đồng hồ kim lớp 1–3, thanh phân số lớp 3, hình vuông/chữ nhật/bình hành/hình thang/hình hộp chữ nhật và biểu đồ cột/quạt tròn.
 
-1. Mẫu cộng và bài toán cộng lớp 1 trước đây có trường hợp nhớ ở hàng đơn vị. Đã chuyển sang tập phép tính không nhớ, giữ giới hạn 100.
-2. Mẫu phân số lớp 3 trước đây có cả tử số lớn hơn 1 và mẫu số lớn hơn 9. Đã giới hạn 1/2 đến 1/9 và thêm dãy ô minh họa.
-3. Mẫu nhân lớp 3 trước đây có phép tính nhớ liên tiếp hoặc quá hai lượt. Đã lọc các phép nhân theo yêu cầu cần đạt.
-4. Một số tên và mô tả chủ đề hứa hẹn kiến thức chưa có trong câu hỏi (ví dụ “nhân và chia” nhưng chỉ có phép nhân; “góc và diện tích” nhưng chỉ có diện tích). Đã chỉnh mô tả đúng với nội dung hiện có. Bài toán gộp đồ vật lớp 1 được xếp trong mạch số và phép tính.
-5. Bài toán nhân chia lớp 2 dùng từ “đồ vật” cho mọi ngữ cảnh. Đã thay bằng tên vật phù hợp từng nhóm.
-6. Trường `source` từng chứa liên kết chương trình, dễ gây hiểu nhầm rằng mỗi câu là đề chính thức. Nay ghi rõ “Câu luyện tập tự biên soạn”; liên kết chương trình được lưu riêng tại `curriculumReference`.
+## Giới hạn của cuộc kiểm định & phần cần giáo viên thẩm định
 
-## Giới hạn của cuộc kiểm định
-
-Kết quả “không trùng” ở trên là không trùng **nguyên văn** câu hỏi và ID. Nhiều câu vẫn có cùng cấu trúc hoặc cùng ý tưởng toán học với số liệu/ngữ cảnh khác; kiểm tra tự động không chứng minh được 100.000 tình huống học tập khác biệt về mặt sư phạm.
-
-Kho hiện chỉ có 27 dạng chủ đề hẹp, **chưa phủ đủ tất cả yêu cầu cần đạt** của chương trình lớp 1–5. Ví dụ: lớp 1 chưa có bài đọc giờ đúng; lớp 2 thiếu thực hành đọc đồng hồ và nhiều đơn vị đo; lớp 3 chưa có chữ số La Mã và chia có dư; lớp 4 chưa có bài góc và đủ bốn phép tính phân số; lớp 5 chưa có phép nhân/chia số thập phân, diện tích hình thang và bài tập về khả năng xảy ra. Các dạng thống kê hiện chủ yếu là cộng số liệu viết bằng chữ, chưa có bảng hoặc biểu đồ trực quan.
-
-Phần kiểm tra tự động xác nhận tính nhất quán của công thức và dữ liệu sinh câu. Chưa có giáo viên tiểu học thẩm định độc lập từng câu về ngôn ngữ, mức độ khó, thứ tự dạy học và cách giải thích. Vì vậy, kho này **chưa được chứng nhận là bộ đề chính thống hoặc đầy đủ chương trình**, dù đã đối chiếu các giới hạn nêu trên.
+- **Chưa có bằng chứng thẩm định độc lập từ giáo viên tiểu học**: Kiểm tra tự động xác nhận tính đúng toán học và tính nhất quán dữ liệu, nhưng chưa được giáo viên tiểu học rà soát từng dạng về ngữ cảnh sư phạm, độ khó tăng tiến, thứ tự dạy học giữa các khối và cách diễn đạt lời giải (đặc biệt: các câu đồng hồ lớp 1–2 mới, chữ số La Mã lớp 3, phép chia có dư lớp 3, nhân/chia phân số không rút gọn ở lớp 4, chia số thập phân lớp 5 và danh sách 100.000 câu tổng hợp).
+- **Khoảng trống chương trình còn tồn tại**:
+  - Lớp 1–2: Chưa có bài toán xem lịch ngày/tháng nâng cao, phép trừ/cộng có nhớ tách riêng theo từng bảng, hay nhận biết hình khối không gian bằng hình 3D.
+  - Lớp 3–4: Chưa có bài **đo góc bằng thước đo góc** (góc nhọn, góc tù, góc bẹt) và **cộng/trừ hai phân số khác mẫu** (hiện chủ yếu cùng mẫu).
+  - Lớp 5: Chưa có dạng bài **ước lượng / khả năng xảy ra** (xác suất thực nghiệm trong mạch Thống kê và xác suất) và biểu thức phức hợp nhiều bước với số thập phân.
+- Kết quả “không trùng” là không trùng **nguyên văn** chuỗi câu hỏi và ID; nhiều câu dùng chung khung cấu trúc với bộ số và ngữ cảnh thay đổi. Kho không phải đề thi do Bộ GD&ĐT ban hành.
 
 ## Căn cứ đối chiếu
 

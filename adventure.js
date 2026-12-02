@@ -29,23 +29,59 @@ learn = function(){const g=realmGrade(grade),done=g.topics.filter(t=>realmPlayed
 progress = function(){const s=realmStats();return `<div class="realm-page-heading"><div><span class="realm-overline">NHẬT KÝ PHÁP SƯ</span><h1>Thành tích của em 🏆</h1><p>Mỗi câu trả lời là một bước tiến trong hành trình.</p></div></div><div class="realm-achievements">${realmBadge('⚡','Cấp hiện tại',realmLevel())}${realmBadge('✨','Tổng XP',s.xp)}${realmBadge('🪙','Xu phép thuật',s.coins)}${realmBadge('🔥','Chuỗi ngày',s.streak)}</div><div class="realm-section-head"><div><h2>Bộ sưu tập huy hiệu</h2><p>Chơi và luyện tập để mở khóa.</p></div></div><div class="realm-medals">${[['🌱','Tân binh Toán học',s.sessions>=1],['🎯','Người chinh phục',s.sessions>=5],['💎','Bậc thầy câu đố',s.correct>=25],['👑','Pháp sư huyền thoại',s.correct>=100]].map(([icon,name,on])=>`<div class="realm-medal ${on?'unlocked':'locked'}"><span>${icon}</span><strong>${name}</strong><small>${on?'Đã mở khóa':'Chưa mở khóa'}</small></div>`).join('')}</div><div class="realm-section-head"><div><h2>Tiến độ các vùng đất</h2><p>Kết quả được lưu trên trình duyệt của thiết bị này.</p></div></div><div class="realm-progress-list">${GRADES.map(g=>`<button class="realm-progress-row" data-grade="${g.id}" data-target="play" data-arena-mode="practice"><span>${g.icon}</span><strong>Lớp ${g.id}</strong><div class="bar"><span style="width:${percent(g.id)}%"></span></div><small>${percent(g.id)}%</small><b>→</b></button>`).join('')}</div>`};
 
 const previousRender = render;
-render = function(){previousRender();const g=realmGame(),bar=$('.top-actions');if(bar){let chip=$('#realmTopLevel');if(!chip){chip=document.createElement('div');chip.id='realmTopLevel';chip.className='realm-top-level';bar.prepend(chip)}chip.innerHTML=`⚡ Cấp ${realmLevel()} <span>·</span> 🪙 ${g.coins}`;}document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));};
+render = function(){previousRender();const g=realmGame(),bar=$('.top-actions');if(bar){let chip=$('#realmTopLevel');if(!chip){chip=document.createElement('div');chip.id='realmTopLevel';chip.className='realm-top-level';bar.prepend(chip)}chip.innerHTML=`⚡ Cấp ${realmLevel()} <span>·</span> 🪙 ${g.coins}`;}document.querySelectorAll('[data-view]').forEach(b=>{const active=b.dataset.view===view;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});};
 
-openQuiz = function(key){if(quiz?.advanceTimer)clearTimeout(quiz.advanceTimer);const topic=allTopics().find(t=>t.key===key);if(!topic)return;const available=window.MathQuestionBank?.remaining(key)||0;if(available<5){quiz=null;$('#quizOverlay').hidden=false;document.body.style.overflow='hidden';$('#quizOverlay').innerHTML=`<div class="battle-box result-box" role="dialog" aria-modal="true" aria-label="Đã hoàn thành kho câu hỏi"><button class="battle-close" data-close aria-label="Đóng">×</button><div class="victory-burst">🏅</div><h2>Em đã luyện hết chủ đề này!</h2><p class="victory-copy">Không còn đủ 5 câu mới cho một lượt luyện. Hãy khám phá chủ đề khác để tiếp tục học mà không gặp câu trùng.</p><button class="realm-main-button" data-close>Về bản đồ →</button></div>`;return}quiz={topic,index:0,score:0,answered:false,combo:0,monsterHp:100,heroHp:100,saved:false,questions:Array.from({length:5},()=>makeQuizQuestion(key))};$('#quizOverlay').hidden=false;document.body.style.overflow='hidden';renderQuiz();};
+openQuiz = function(key){
+  if(quiz?.advanceTimer)clearTimeout(quiz.advanceTimer);
+  const topic=allTopics().find(t=>t.key===key);
+  if(!topic)return;
+  captureQuizTrigger();
+  const round=buildTopicRound(key,5);
+  if(round.status==='unavailable'){
+    renderQuizNotice('battle-box result-box','⚠️','Kho câu hỏi tạm thời chưa sẵn sàng','Không thể tải câu hỏi lúc này. Em hãy thử tải lại trang hoặc quay lại sau nhé.','Kho câu hỏi tạm thời không khả dụng','realm-main-button','Chọn chủ đề khác →');
+    return;
+  }
+  if(round.status==='empty'){
+    renderQuizNotice('battle-box result-box','🏅','Em đã luyện hết chủ đề này!','Không còn câu hỏi mới trong chủ đề này. Hãy khám phá chủ đề khác để tiếp tục học mà không gặp câu trùng.','Đã hoàn thành kho câu hỏi','realm-main-button','Chọn chủ đề khác →');
+    return;
+  }
+  quiz={topic,index:0,score:0,answered:false,consumed:0,combo:0,monsterHp:100,heroHp:100,saved:false,questions:round.questions};
+  $('#quizOverlay').hidden=false;
+  document.body.style.overflow='hidden';
+  renderQuiz();
+};
 
-renderQuiz = function(){if(!quiz)return;const el=$('#quizOverlay');if(quiz.index>=quiz.questions.length){if(!quiz.saved){const d=data(),entry=d[quiz.topic.key]||{sessions:0,correct:0,questions:0};entry.sessions++;entry.correct+=quiz.score;entry.questions+=5;d[quiz.topic.key]=entry;save(d);quiz.saved=true;if(quiz.score===5){const s=realmGame();s.xp+=20;s.coins+=5;realmSave(s)}}const perfect=quiz.score===5;el.innerHTML=`<div class="battle-box result-box" role="dialog" aria-modal="true" aria-label="Kết quả vượt ải"><button class="battle-close" data-close aria-label="Đóng">×</button><div class="victory-burst">${perfect?'👑':quiz.score>=3?'🏆':'✨'}</div><span class="realm-overline">${perfect?'HOÀN HẢO!':'VƯỢT ẢI THÀNH CÔNG'}</span><h2>${perfect?'Pháp sư xuất sắc!':quiz.score>=3?'Chiến thắng rồi!':'Em đã hoàn thành ải!'}</h2><p class="victory-copy">Em trả lời đúng <b>${quiz.score}/5</b> câu trong ải <b>${quiz.topic.name}</b>.</p><div class="victory-rewards"><span>✨ +${quiz.score*12+(5-quiz.score)*3+(perfect?20:0)} XP</span><span>🪙 +${quiz.score*3+(perfect?5:0)} xu</span></div><div class="victory-actions"><button class="realm-main-button" data-close>Về bản đồ →</button><button class="realm-replay-button" data-replay="${quiz.topic.key}">Chơi lại ải</button></div></div>`;return}
-const q=quiz.questions[quiz.index],numbers=['A','B','C','D'];el.innerHTML=`<div class="battle-box" role="dialog" aria-modal="true" aria-label="Ải ${quiz.topic.name}"><div class="battle-top"><span>⚔️ ẢI ${quiz.index+1}/5 · ${quiz.topic.name}</span><button class="battle-close" data-close aria-label="Đóng">×</button></div><div class="battle-stage"><div class="fighter hero-fighter"><div class="fighter-sprite"><img src="${characterImage(selectedCharacter())}" alt=""></div><div class="fighter-name">PHÁP SƯ CẤP ${realmLevel()}</div><div class="health-track"><span id="battleHeroHp" style="width:${quiz.heroHp}%"></span></div></div><div class="battle-flash" id="battleFlash">✦</div><div class="fighter monster-fighter"><div class="fighter-sprite"><img src="./assets/monsters/bong-dem-tim.png" alt="" onerror="this.onerror=null;this.src=&#39;${MONSTER_FALLBACK}&#39;"></div><div class="fighter-name">QUÁI CÂU ĐỐ</div><div class="health-track monster-health"><span id="battleMonsterHp" style="width:${quiz.monsterHp}%"></span></div></div></div><div class="battle-question"><div class="battle-question-label">🔮 PHÉP THUẬT THỨ ${quiz.index+1} / 5 <span>🔥 Chuỗi đúng: <b id="battleCombo">${quiz.combo}</b></span></div><h2>${q.question}</h2><div class="answer-grid">${q.options.map((a,i)=>`<button class="answer-button" data-answer="${i}"><span class="answer-letter">${numbers[i]}</span><span>${a}</span></button>`).join('')}</div><div id="feedbackArea" aria-live="polite"></div><div class="quiz-actions"><button class="quiz-next" id="quizNext" hidden>${quiz.index===4?'Nhận phần thưởng 🎁':'Tiếp tục chiến đấu →'}</button></div></div></div>`;};
+renderQuiz = function(){
+  if(!quiz)return;
+  const el=$('#quizOverlay'),total=quiz.questions.length;
+  if(quiz.index>=total){
+    const perfect=quiz.score===total,good=quiz.score>=Math.ceil(total*0.6);
+    if(!quiz.saved){
+      const d=data(),entry=d[quiz.topic.key]||{sessions:0,correct:0,questions:0};
+      entry.sessions++;entry.correct+=quiz.score;entry.questions+=total;d[quiz.topic.key]=entry;save(d);quiz.saved=true;
+      if(perfect){const s=realmGame();s.xp+=20;s.coins+=5;realmSave(s)}
+    }
+    const moreLeft=(window.MathQuestionBank?.remaining?.(quiz.topic.key)||0)>0;
+    el.innerHTML=`<div class="battle-box result-box" role="dialog" aria-modal="true" aria-label="Kết quả vượt ải"><button class="battle-close" data-close aria-label="Đóng">×</button><div class="victory-burst">${perfect?'👑':good?'🏆':'✨'}</div><span class="realm-overline">${perfect?'HOÀN HẢO!':'VƯỢT ẢI THÀNH CÔNG'}</span><h2>${perfect?'Pháp sư xuất sắc!':good?'Chiến thắng rồi!':'Em đã hoàn thành ải!'}</h2><p class="victory-copy">Em trả lời đúng <b>${quiz.score}/${total}</b> câu trong ải <b>${quiz.topic.name}</b>.</p><div class="victory-rewards"><span>✨ +${quiz.score*12+(total-quiz.score)*3+(perfect?20:0)} XP</span><span>🪙 +${quiz.score*3+(perfect?5:0)} xu</span></div><div class="victory-actions"><button class="realm-main-button" data-close>Về bản đồ →</button>${moreLeft?`<button class="realm-replay-button" data-replay="${quiz.topic.key}">Chơi lại ải</button>`:''}</div></div>`;
+    focusQuizDialog();
+    return;
+  }
+  const q=quiz.questions[quiz.index],numbers=['A','B','C','D'],visual=window.QuestionVisuals?.renderFor(q)||'';
+  el.innerHTML=`<div class="battle-box" role="dialog" aria-modal="true" aria-label="Ải ${quiz.topic.name}"><div class="battle-top"><span>⚔️ ẢI ${quiz.index+1}/${total} · ${quiz.topic.name}</span><button class="battle-close" data-close aria-label="Đóng">×</button></div><div class="battle-stage"><div class="fighter hero-fighter"><div class="fighter-sprite"><img src="${characterImage(selectedCharacter())}" alt="" decoding="async"></div><div class="fighter-name">PHÁP SƯ CẤP ${realmLevel()}</div><div class="health-track"><span id="battleHeroHp" style="width:${quiz.heroHp}%"></span></div></div><div class="battle-flash" id="battleFlash">✦</div><div class="fighter monster-fighter"><div class="fighter-sprite"><img src="./assets/monsters/bong-dem-tim.png" alt="" decoding="async" onerror="this.onerror=null;this.src=&#39;${MONSTER_FALLBACK}&#39;"></div><div class="fighter-name">QUÁI CÂU ĐỐ</div><div class="health-track monster-health"><span id="battleMonsterHp" style="width:${quiz.monsterHp}%"></span></div></div></div><div class="battle-question"><div class="battle-question-label">🔮 PHÉP THUẬT THỨ ${quiz.index+1} / ${total} <span>🔥 Chuỗi đúng: <b id="battleCombo">${quiz.combo}</b></span></div><h2>${q.question}</h2>${visual}<div class="answer-grid">${q.options.map((a,i)=>`<button class="answer-button" data-answer="${i}"><span class="answer-letter">${numbers[i]}</span><span>${a}</span></button>`).join('')}</div><div id="feedbackArea" role="status" aria-live="polite" aria-atomic="true"></div><div class="quiz-actions"><button class="quiz-next" id="quizNext" hidden>${quiz.index===total-1?'Nhận phần thưởng 🎁':'Tiếp tục chiến đấu →'}</button></div></div></div>`;
+  focusQuizDialog();
+};
 
 document.addEventListener('click',event=>{
   const button=event.target.closest('button');
   if(!button)return;
   if(button.dataset.replay){openQuiz(button.dataset.replay);return}
   if(button.dataset.answer===undefined||!quiz||!quiz.answered)return;
-  const q=quiz.questions[quiz.index],correct=q.options[Number(button.dataset.answer)]===q.answer;
+  const q=quiz.questions[quiz.index],correct=q.options[Number(button.dataset.answer)]===q.answer,total=quiz.questions.length;
   if(quiz.lastAwarded===quiz.index)return;
   quiz.lastAwarded=quiz.index;
   quiz.combo=correct?quiz.combo+1:0;
-  quiz.monsterHp=Math.max(0,quiz.monsterHp-(correct?20:0));
+  const dmg=Math.ceil(100/Math.max(1,total));
+  quiz.monsterHp=Math.max(0,quiz.monsterHp-(correct?dmg:0));
   quiz.heroHp=Math.max(10,quiz.heroHp-(correct?0:15));
   realmAward(correct);
   document.querySelectorAll('[data-answer]').forEach(option=>{
