@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#17143b">
+  <meta name="description" content="Không gian luyện Toán tiểu học lớp 1 đến lớp 5 theo định hướng Chương trình GDPT 2018.">
+  <title>Vương Quốc Toán Học — Phiêu lưu lớp 1–5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="adventure.css">
+  <link rel="stylesheet" href="arena.css">
+  <link rel="stylesheet" href="characters.css">
+  <link rel="stylesheet" href="battle-effects.css">
+  <link rel="stylesheet" href="rigged-characters.css">
+  <link rel="stylesheet" href="exam.css">
+  <link rel="stylesheet" href="responsive.css">
+  <script src="question-bank.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="characters-data.js" defer></script>
+  <script src="female-characters.js" defer></script>
+  <script src="characters.js" defer></script>
+  <script src="adventure.js" defer></script>
+  <script src="arena.js" defer></script>
+  <script src="exam.js" defer></script>
+  <script src="rigged-characters.js" defer></script>
+</head>
+<body>
+  <div class="site-shell">
+    <aside class="sidebar" aria-label="Điều hướng">
+      <a class="brand" href="#home" aria-label="Vương Quốc Toán Học, về trang chủ"><span class="brand-mark">✦</span><span>Vương Quốc <b>Toán</b></span></a>
+      <div class="nav-label">KHÁM PHÁ</div>
+      <nav class="nav-list" aria-label="Mục chính">
+        <button class="nav-item active" data-view="home"><span>⌂</span> Sảnh pháp sư</button>
+        <button class="nav-item" data-view="play"><span>⚔</span> Đấu trường</button>
+        <button class="nav-item" data-view="exam"><span>📝</span> Ôn thi</button>
+        <button class="nav-item" data-view="characters"><span>♟</span> Nhân vật 3D</button>
+        <button class="nav-item" data-view="progress"><span>◔</span> Thành tích</button>
+      </nav>
+      <div class="nav-label grade-label">CHỌN KHỐI LỚP</div>
+      <div id="sidebarGrades" class="sidebar-grades" role="group" aria-label="Chọn lớp"></div>
+      <div class="sidebar-bottom"><span class="sparkle">✧</span><strong>Giải một câu đố,<br>mạnh thêm một chút!</strong><span class="sidebar-pencil">✎</span></div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="mobile-brand"><span class="brand-mark">✦</span> Vương Quốc Toán</div>
+        <div class="breadcrumb">Không gian học tập <span>›</span> <strong id="breadcrumbText">Trang chủ</strong></div>
+        <div class="top-actions"><span class="curriculum-pill">✦ Chương trình GDPT 2018</span><div class="avatar" aria-label="Pháp sư Toán học">✦</div></div>
+      </header>
+      <main id="mainContent" tabindex="-1"></main>
+      <footer class="site-footer"><span>100.000 câu luyện tập tự biên soạn theo Chương trình GDPT 2018</span><a href="https://thlevanthogv.hcm.edu.vn/chuong-trinh-gdpt-2018-khoi-1/chuong-trinh-giao-duc-pho-thong-mon-toan-ban-hanh-kem-theo-thong-tu-322018tt-bg/vbctmb/85091/567111" target="_blank" rel="noopener noreferrer">Xem chương trình môn Toán ↗</a></footer>
+    </div>
+  </div>
+  <div id="quizOverlay" class="quiz-overlay" hidden></div>
+  <nav class="mobile-nav" aria-label="Điều hướng trên điện thoại"><button data-view="home">⌂<span>Sảnh</span></button><button data-view="play">⚔<span>Đấu trường</span></button><button data-view="exam">📝<span>Ôn thi</span></button><button data-view="characters">♟<span>Nhân vật</span></button><button data-view="progress">◔<span>Thành tích</span></button></nav>
+</body>
+</html>

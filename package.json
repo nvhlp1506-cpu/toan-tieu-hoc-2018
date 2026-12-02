@@ -1,0 +1,11 @@
+{
+  "name": "vuong-quoc-toan-hoc",
+  "private": true,
+  "scripts": {
+    "build:rig": "esbuild rigged-characters-entry.js --bundle --format=iife --target=es2020 --minify --outfile=rigged-characters.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.0",
+    "three": "0.181.0"
+  }
+}
