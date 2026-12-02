@@ -43,12 +43,23 @@
 .pr-license-row.used .pr-license-state{color:#8b7e9f}
 .pr-copy-mini{border:1px solid #d5c5eb;background:#fff;color:#5a3b9a;border-radius:8px;padding:4px 9px;font:inherit;font-size:11px;font-weight:900;cursor:pointer}
 
+@media(max-width:900px),(pointer:coarse){
+  .pr-settings-grid input,.pr-settings-grid select,.pr-admin-form input,.pr-admin-form select{font-size:16px;min-height:44px}
+}
 @media(max-width:850px){
   .pr-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:700px){
   .pr-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .pr-analysis-grid,.pr-settings-grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .pr-admin-form{flex-direction:column;align-items:stretch}
+  .pr-admin-form label{width:100%;justify-content:space-between;flex-wrap:wrap}
+  .pr-admin-form input,.pr-admin-form select,.pr-admin-form button{width:100%;min-height:44px}
+  .pr-topic-line{flex-wrap:wrap;gap:6px}
+  .pr-practice-btn,.pr-copy-mini{min-height:38px;padding:6px 12px}
+  .pr-license-main{min-width:0;overflow-wrap:anywhere}
 }
 @media(max-width:480px){
   .pr-section,.pr-admin-card{padding:14px}
